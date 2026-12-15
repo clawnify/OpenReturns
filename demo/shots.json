@@ -1,0 +1,113 @@
+{
+  "shots": [
+    {
+      "name": "fraud-hold",
+      "caption": "A return the warehouse flagged: the parcel weighed less than the order shipped, so the refund waits for a person.",
+      "alt": "A return flagged for fraud review, with the policy hold, the warehouse grade and disposition, and the payout breakdown.",
+      "path": "/returns/ret-01"
+    },
+    {
+      "name": "policy-simulator",
+      "caption": "Test a return against your own rules before a shopper does: the window, the shipping fee and the store credit bonus.",
+      "alt": "The live rule simulator with an order value, days since delivery, reason and resolution, and the verdict with its fees and payout.",
+      "path": "/policy",
+      "steps": [
+        {
+          "click": {
+            "selector": "button",
+            "text": "Run"
+          }
+        }
+      ],
+      "clip": {
+        "selector": "div:has(> div > button)",
+        "text": "Live rule simulator"
+      }
+    },
+    {
+      "name": "shopper-portal",
+      "caption": "Shoppers find their order and see an exchange or bonus store credit beside a cash refund that pays the label fee.",
+      "alt": "The shopper portal's resolution step: an instant exchange, store credit with a bonus, and a refund to the original payment less the label fee.",
+      "path": "/portal",
+      "steps": [
+        {
+          "type": {
+            "into": {
+              "selector": "#order-number"
+            },
+            "text": "#1058"
+          }
+        },
+        {
+          "type": {
+            "into": {
+              "selector": "#customer-email"
+            },
+            "text": "claire.bennett@example.com"
+          }
+        },
+        {
+          "click": {
+            "selector": "#lookup-btn"
+          }
+        },
+        {
+          "click": {
+            "selector": "#items-list input[data-idx=\"0\"]"
+          }
+        },
+        {
+          "click": {
+            "selector": "#to-step-3"
+          }
+        }
+      ],
+      "clip": {
+        "selector": "#step-3"
+      }
+    },
+    {
+      "name": "analytics",
+      "caption": "See how much revenue exchanges and store credit kept, against cash refunded and return postage.",
+      "alt": "Analytics: retention rate, revenue retained, cash refunded and return postage, returns by resolution and by reason, and the most returned products.",
+      "path": "/analytics"
+    },
+    {
+      "name": "review-video",
+      "caption": "Filter the queue to fraud flags, open a held return, then watch the rule simulator decline a final-sale item.",
+      "video": true,
+      "steps": [
+        {
+          "click": {
+            "selector": "button",
+            "text": "Fraud flags"
+          },
+          "seconds": 1.5
+        },
+        {
+          "click": {
+            "selector": "tr",
+            "text": "#1053-R1"
+          },
+          "seconds": 3
+        },
+        {
+          "click": {
+            "selector": "a",
+            "text": "Policy & Rules"
+          },
+          "seconds": 1.5
+        },
+        {
+          "type": {
+            "into": {
+              "selector": "input[placeholder=\"final-sale\"]"
+            },
+            "text": "final-sale"
+          },
+          "seconds": 3
+        }
+      ]
+    }
+  ]
+}

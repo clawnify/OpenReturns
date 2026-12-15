@@ -14,6 +14,7 @@ import type { CredentialBinding } from "@clawnify/connections";
 import { get, query, run } from "./db.js";
 import { evaluateReturnPolicy } from "./policy.js";
 import { renderEvidencePacketHtml, renderShopperPortalHtml } from "./portal.js";
+import { PORTAL_SCRIPT } from "./portal-script.js";
 import {
   approveShopifyReturnRequest,
   attachReverseDelivery,
@@ -388,6 +389,15 @@ app.get("/portal", async (c) => {
   const policy = await loadPolicy();
   return c.html(renderShopperPortalHtml(policy));
 });
+
+// The portal's browser code. Registered before `/portal/:rma`, which would
+// otherwise read `app.js` as an RMA number.
+app.get("/portal/app.js", (c) =>
+  c.body(PORTAL_SCRIPT, 200, {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+  }),
+);
 
 app.get("/portal/:rma", async (c) => {
   const policy = await loadPolicy();
