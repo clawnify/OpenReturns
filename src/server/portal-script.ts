@@ -93,8 +93,8 @@ export const PORTAL_SCRIPT = `
         div.innerHTML =
           '<input type="checkbox" data-idx="' + idx + '" style="margin-top:3px;" />' +
           '<div style="flex:1;">' +
-            '<div class="between"><strong>' + item.title + '</strong><span class="tnum">' + fmt(item.unit_price_cents, currentOrder.currency) + '</span></div>' +
-            '<div class="muted">' + (item.variant_title || item.sku || "Standard") + ' · Qty ' + item.quantity + (isFinal ? ' · <span class="badge badge-warning">Final sale</span>' : '') + '</div>' +
+            '<div class="between"><strong>' + escHtml(item.title) + '</strong><span class="tnum">' + fmt(item.unit_price_cents, currentOrder.currency) + '</span></div>' +
+            '<div class="muted">' + escHtml(item.variant_title || item.sku || "Standard") + ' · Qty ' + item.quantity + (isFinal ? ' · <span class="badge badge-warning">Final sale</span>' : '') + '</div>' +
           '</div>';
         const cb = div.querySelector("input");
         cb.addEventListener("change", () => {
