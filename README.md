@@ -1,0 +1,78 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-banner-dark.png" />
+  <img src="readme-banner.png" alt="OpenReturns merchant returns queue and self-serve shopper portal offering bonus store credit over cash refunds" width="100%" />
+</picture>
+
+# OpenReturns
+
+Open-source e-commerce returns management software: a branded self-serve shopper portal, configurable policy rules engine with live simulator, automated prepaid return labels, warehouse inspection grading, and chargeback-ready evidence packets connected to Shopify Admin API.
+
+[![Deploy with Clawnify](https://app.clawnify.com/deploy-button.svg)](https://app.clawnify.com/deploy?repo=clawnify/OpenReturns)
+
+## See it in action
+
+Conceptual UI illustrations of the app's main capabilities, with fictional example data. Open an image to see the details.
+
+| Turn refunds into credit | Test rules before launch |
+| --- | --- |
+| [![Shopper portal comparing bonus store credit, exchange, and refund](previews/portal-bonus.png)](previews/portal-bonus.png) | [![Return policy editor and live rule simulator](previews/policy-simulator.png)](previews/policy-simulator.png) |
+| **Stop switch fraud cold** | **Shopify + carrier labels** |
+| [![Warehouse inspection fraud flag and chargeback evidence packet](previews/fraud-evidence.png)](previews/fraud-evidence.png) | [![Shopify Admin sync and cheapest carrier return label comparison](previews/shopify-labels.png)](previews/shopify-labels.png) |
+
+## What it does
+
+- **Branded self-serve shopper portal (`/portal`):** Customers look up orders by order number and email, choose returned items and reasons, upload defect photos, and compare Instant Exchange, Bonus Store Credit (with configurable percentage bonus and waived return shipping), and Original Payment Refund side by side.
+- **Policy engine and live simulator (`/policy`):** Configure standard return windows, an EU 14-day statutory withdrawal floor, final-sale excluded tags, store credit bonus percentages, return shipping and restocking fees, keep-item caps, 90-day repeat-returner limits, and photo-evidence triggers. Test any scenario before orders hit Shopify.
+- **Shopify Admin GraphQL sync:** Looks up live orders, syncs active returns, creates and approves returns (`returnCreate`, `returnApproveRequest`, `returnDeclineRequest`, `reverseDeliveryCreateWithShipping`, `returnClose`), and verifies incoming webhook signatures (`X-Shopify-Hmac-Sha256`).
+- **Prepaid return shipping labels:** Connects to EasyPost or Shippo to compare carrier rates and purchase the cheapest prepaid or scan-based return label (USPS, UPS, FedEx, DHL), or records manual carrier tracking.
+- **Warehouse receiving and fraud evidence:** Grade physical condition (`like_new`, `opened`, `damaged`, `missing_parts`, `wrong_item_fraud`), set inventory disposition (`restocked`, `refurbish`, `liquidate`, `quarantine`, `discard`), attach inspection photos, and export a chronological JSON or printable HTML evidence packet ready for chargeback disputes (including sibling `OpenDisputes` workflows).
+- **Human-in-the-loop safety guardrails:** AI support agents can triage queues, simulate policies, open exchange RMAs, and compile evidence packets, while declining customer returns, approving fraud-flagged RMAs, resolving high-value cash refunds, and editing store policy remain restricted to signed-in human operators.
+- **Retention analytics (`/analytics`):** Track revenue retained via exchanges and store credit versus cash refunds, return postage spend, reason breakdowns, and top returned SKUs.
+
+## Quick start
+
+```bash
+pnpm install
+pnpm dev
+```
+
+Seed optional fictional demo data (Northlight Supply) into your local SQLite database:
+
+```bash
+pnpm seed
+```
+
+Open the merchant dashboard at `http://localhost:5173` and the public shopper portal at `http://localhost:5173/portal`. Sample demo orders ready to test in the shopper portal:
+
+- `#1058` / `claire.bennett@example.com` (US order, 2 line items)
+- `#1061` / `lukas.weber@example.de` (EU order, 14-day withdrawal floor active)
+
+## Configuration
+
+Copy `.dev.vars.example` to `.dev.vars` for standalone local runs, or connect integrations in your Clawnify workspace:
+
+| Integration / variable | Purpose |
+| --- | --- |
+| `shopify-api-key` (or `SHOPIFY_SHOP_DOMAIN` + `SHOPIFY_ADMIN_TOKEN`) | Shopify GraphQL Admin API order lookup and return lifecycle sync |
+| `easypost` (or `EASYPOST_API_KEY`) | Carrier return rate shopping and prepaid label purchase |
+| `shippo` (or `SHIPPO_API_KEY`) | Scan-based prepaid return labels |
+| `SHOPIFY_WEBHOOK_SECRET` | Optional HMAC verification for `POST /api/webhooks/shopify` |
+| `MERCHANT_NAME` | Default brand name shown in the shopper portal and evidence packets |
+
+## Architecture
+
+- **Frontend:** React 19, TypeScript, Tailwind CSS v4, React Router
+- **Backend:** Hono OpenAPI server with Zod validation and automatic `/api/openapi.json` + `/llms.txt` discovery
+- **Storage:** SQLite for orders, return records, line items, policy rules, and audit logs; object storage for customer defect and warehouse inspection photos
+
+## Testing
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+## License
+
+MIT

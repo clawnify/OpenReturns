@@ -1,0 +1,261 @@
+@import "tailwindcss";
+
+/* Warm-neutral design tokens matching Clawnify Apps DESIGN.md.
+   Components reference semantic tokens only so org rebrands override :root cleanly. */
+@theme {
+  --color-background: #ffffff;
+  --color-surface: #ffffff;
+  --color-sunken: #f7f7f5;
+  --color-foreground: #1b1a19;
+  --color-muted: #646360;
+  --color-faint: #9a9893;
+  --color-border: #e5e3de;
+  --color-ring: #df3656;
+
+  --color-primary: #1b1a19;
+  --color-primary-hover: #333130;
+  --color-on-primary: #ffffff;
+
+  --color-accent: #df3656;
+  --color-accent-tint: #f9eded;
+  --color-accent-text: #892f3b;
+
+  --color-info: #173ec4;
+  --color-info-tint: #ecf0f9;
+
+  --color-success: #2b5f3c;
+  --color-success-tint: #dbf9e2;
+
+  --color-warning: #664e27;
+  --color-warning-tint: #f9efdf;
+
+  --color-danger: #8a2f2d;
+  --color-danger-tint: #f9edec;
+  --color-danger-solid: #e1363a;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --bg: var(--color-background);
+  --surface: var(--color-surface);
+  --border: var(--color-border);
+  --primary: var(--color-primary);
+  --foreground: var(--color-foreground);
+  --muted: var(--color-muted);
+  --shadow-edge: inset 0 0 0 1px var(--color-border);
+  --shadow-raised: 0 0 2px rgba(28, 40, 64, 0.16), 0 1px 3px rgba(0, 0, 0, 0.04);
+  --shadow-float: 0 0 0 1px rgba(28, 40, 64, 0.05), 0 8px 16px -8px rgba(28, 40, 64, 0.16), 0 12px 32px -4px rgba(24, 41, 75, 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --color-background: #100f0e;
+    --color-surface: #161615;
+    --color-sunken: #222120;
+    --color-foreground: #efeeed;
+    --color-muted: #c0bdb9;
+    --color-faint: #82807c;
+    --color-border: #2e2e2c;
+    --color-ring: #e4415d;
+
+    --color-primary: #efeeed;
+    --color-primary-hover: #d6d4d1;
+    --color-on-primary: #100f0e;
+
+    --color-accent: #e4415d;
+    --color-accent-tint: #3b1c1e;
+    --color-accent-text: #f3b5be;
+
+    --color-info: #b5c4e5;
+    --color-info-tint: #12234f;
+
+    --color-success: #86da9e;
+    --color-success-tint: #1a2b1f;
+
+    --color-warning: #e5bd7e;
+    --color-warning-tint: #2d2518;
+
+    --color-danger: #e6b7b2;
+    --color-danger-tint: #3b1c1a;
+    --color-danger-solid: #e64243;
+
+    --shadow-edge: inset 0 0 0 1px var(--color-border);
+    --shadow-raised: var(--shadow-edge);
+    --shadow-float: var(--shadow-edge);
+  }
+}
+
+html {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tabular figures for currency, SKU counts, RMA numbers, and rates. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "cv01" 1;
+}
+
+/* Only uppercase treatment in the system: compact KPI labels. */
+.stat-label {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+@layer components {
+  .edge-card {
+    background: var(--color-surface);
+    box-shadow: var(--shadow-edge);
+    border-radius: var(--radius-lg);
+  }
+
+  .sunken-panel {
+    background: var(--color-sunken);
+    box-shadow: var(--shadow-edge);
+    border-radius: var(--radius-lg);
+  }
+
+  .float-dialog {
+    background: var(--color-surface);
+    box-shadow: var(--shadow-float);
+    border-radius: var(--radius-xl);
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 1.75rem;
+    padding: 0 0.625rem;
+    border-radius: var(--radius-md);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    border: 0;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 120ms ease, opacity 120ms ease;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 1.75rem;
+    padding: 0 0.625rem;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-foreground);
+    box-shadow: var(--shadow-edge);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    border: 0;
+    cursor: pointer;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color 120ms ease, opacity 120ms ease;
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--color-sunken);
+  }
+
+  .btn-secondary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 1.75rem;
+    padding: 0 0.625rem;
+    border-radius: var(--radius-md);
+    background: var(--color-danger-tint);
+    color: var(--color-danger);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    border: 0;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 120ms ease;
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+
+  .btn-danger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .field-input {
+    width: 100%;
+    height: 2rem;
+    padding: 0 0.625rem;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-foreground);
+    box-shadow: var(--shadow-edge);
+    border: 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .field-textarea {
+    width: 100%;
+    padding: 0.5rem 0.625rem;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-foreground);
+    box-shadow: var(--shadow-edge);
+    border: 0;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    resize: vertical;
+  }
+}
+
+.field-input:focus-visible,
+.field-textarea:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 1px;
+}

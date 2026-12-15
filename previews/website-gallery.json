@@ -1,0 +1,30 @@
+[
+  {
+    "src": "previews/portal-bonus.png",
+    "alt": "Conceptual self-serve shopper portal card comparing Instant Exchange, Store Credit with a 10% bonus and free shipping, and Original Payment Refund deducting a $7 return label fee, overlapping a payout summary panel.",
+    "caption": "Turn cash refunds into bonus store credit and instant exchanges",
+    "width": 1600,
+    "height": 1000
+  },
+  {
+    "src": "previews/policy-simulator.png",
+    "alt": "Conceptual policy editor editing the auto-approve cash cap while an overlapping live rule simulator card updates the verdict, EU withdrawal window, and net payout.",
+    "caption": "Simulate return windows, EU 14-day floors, fees, and approval caps live",
+    "width": 1600,
+    "height": 1000
+  },
+  {
+    "src": "previews/fraud-evidence.png",
+    "alt": "Conceptual warehouse inspection card flagging a wrong-item return switch by weight discrepancy, overlapping a compiled chargeback evidence packet with 90-day return history and chronological audit events.",
+    "caption": "Grade warehouse returns and export chargeback-ready evidence packets",
+    "width": 1600,
+    "height": 1000
+  },
+  {
+    "src": "previews/shopify-labels.png",
+    "alt": "Conceptual integration panel showing a return synced to Shopify Admin GraphQL API overlapping a carrier rate comparison card purchasing the cheapest prepaid return label via EasyPost or Shippo.",
+    "caption": "Sync Shopify returns and buy the cheapest prepaid return label",
+    "width": 1600,
+    "height": 1000
+  }
+]

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://app.clawnify.com/schema/v1/clawnify.json",
+  "version": 1,
+  "name": "Returns",
+  "description": "Self-serve e-commerce returns, exchanges, store credit, carrier return labels, and warehouse inspection connected directly to Shopify Admin API and your own EasyPost or Shippo accounts. Policy rules evaluate every request before mutating Shopify, high-value refunds hold for human approval, and denied or fraudulent returns export as chargeback-ready evidence packets.",
+  "icon": "icon.svg",
+  "tags": [
+    "ecommerce",
+    "returns",
+    "rma",
+    "shopify",
+    "reverse-logistics",
+    "exchanges",
+    "post-purchase"
+  ],
+  "template": {
+    "displayName": "Returns",
+    "category": "Commerce",
+    "image": "https://raw.githubusercontent.com/clawnify/OpenReturns/main/readme-banner.png",
+    "enabled": true
+  },
+  "app": {
+    "framework": "react+hono",
+    "database": true,
+    "storage": true,
+    "credentials": [
+      "shopify-api-key",
+      "easypost",
+      "shippo"
+    ]
+  },
+  "api": {
+    "public_routes": [
+      { "path": "/portal", "methods": ["GET", "HEAD"] },
+      { "path": "/portal/*", "methods": ["GET", "HEAD"] },
+      { "path": "/api/portal/lookup", "methods": ["POST"] },
+      { "path": "/api/portal/submit", "methods": ["POST"] },
+      { "path": "/api/portal/upload", "methods": ["POST"] },
+      { "path": "/api/portal/status/*", "methods": ["GET"] },
+      { "path": "/api/webhooks/shopify", "methods": ["POST"] }
+    ],
+    "server_routes": [
+      "/portal",
+      "/portal/*"
+    ]
+  },
+  "env": {
+    "optional": [
+      "SHOPIFY_SHOP_DOMAIN",
+      "SHOPIFY_ADMIN_TOKEN",
+      "SHOPIFY_WEBHOOK_SECRET",
+      "EASYPOST_API_KEY",
+      "SHIPPO_API_KEY",
+      "MERCHANT_NAME"
+    ]
+  },
+  "deploy": {
+    "subtitle": "Branded returns portal, policy rules, carrier labels, and warehouse inspection on your own Shopify API and carrier rates.",
+    "prompts": [
+      {
+        "key": "merchant_name",
+        "label": "Brand or store name shown on the shopper returns portal",
+        "placeholder": "Northlight Supply",
+        "required": true
+      },
+      {
+        "key": "return_window_days",
+        "label": "Standard return window (days from delivery)",
+        "placeholder": "30"
+      },
+      {
+        "key": "store_credit_bonus_pct",
+        "label": "Bonus store credit percentage to encourage retention over cash refunds",
+        "placeholder": "10"
+      },
+      {
+        "key": "auto_approve_max_amount",
+        "label": "Maximum refund value to auto-approve before requiring human review",
+        "placeholder": "150"
+      },
+      {
+        "key": "return_warehouse_address",
+        "label": "Warehouse address where returned parcels ship back",
+        "type": "textarea",
+        "placeholder": "Northlight Returns, 410 Industrial Way, Austin, TX 78704, US"
+      }
+    ]
+  },
+  "agent": "agent.md"
+}

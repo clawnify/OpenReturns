@@ -1,0 +1,319 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { describe, expect, it } from "vitest";
+import app from "../src/server/index.js";
+
+/**
+ * Minimal D1Database shim backed by Node's built-in `node:sqlite`
+ * so integration tests exercise the real SQL schema, seed, and Hono routes.
+ */
+function createTestD1(): D1Database {
+  const sqlite = new DatabaseSync(":memory:");
+  const schema = readFileSync(resolve(process.cwd(), "src/server/schema.sql"), "utf8");
+  const seed = readFileSync(resolve(process.cwd(), "demo/seed.sql"), "utf8");
+  sqlite.exec(schema);
+  sqlite.exec(seed);
+
+  const makeStatement = (sql: string, bound: unknown[] = []) => {
+    const stmtObj = {
+      bind(...values: unknown[]) {
+        return makeStatement(sql, values);
+      },
+      async first<T = Record<string, unknown>>(colName?: string): Promise<T | null> {
+        const stmt = sqlite.prepare(sql);
+        const row = stmt.get(...(bound as never[])) as Record<string, unknown> | undefined;
+        if (!row) return null;
+        if (colName) return (row[colName] as T) ?? null;
+        return row as T;
+      },
+      async all<T = Record<string, unknown>>() {
+        const stmt = sqlite.prepare(sql);
+        const results = stmt.all(...(bound as never[])) as T[];
+        return { results, success: true, meta: { changes: 0 } };
+      },
+      async run() {
+        const stmt = sqlite.prepare(sql);
+        const info = stmt.run(...(bound as never[]));
+        return {
+          results: [],
+          success: true,
+          meta: { changes: Number(info.changes ?? 0), last_row_id: Number(info.lastInsertRowid ?? 0) },
+        };
+      },
+      async raw() {
+        const stmt = sqlite.prepare(sql);
+        return stmt.all(...(bound as never[])).map((r: unknown) => Object.values(r as Record<string, unknown>));
+      },
+    };
+    return stmtObj;
+  };
+
+  return {
+    prepare(sql: string) {
+      return makeStatement(sql);
+    },
+    async batch(stmts: Array<{ all(): Promise<unknown> }>) {
+      const out = [];
+      for (const s of stmts) out.push(await s.all());
+      return out;
+    },
+    async exec(sql: string) {
+      sqlite.exec(sql);
+      return { count: 1, duration: 0 };
+    },
+  } as unknown as D1Database;
+}
+
+const HUMAN_HEADERS = {
+  "X-Clawnify-Caller": "user",
+  "X-Clawnify-User-Id": "usr_1",
+  "X-Clawnify-User-Name": "Elena Rossi",
+  "X-Clawnify-User-Email": "elena@northlightsupply.com",
+  "X-Clawnify-User-Role": "owner",
+};
+
+const AGENT_HEADERS = {
+  "X-Clawnify-Caller": "agent",
+  "X-Clawnify-User-Id": "agt_1",
+  "X-Clawnify-User-Name": "Support Agent",
+  "X-Clawnify-User-Role": "member",
+};
+
+async function computeHmac(body: string, secret: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(body)));
+  let bin = "";
+  for (const b of sig) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+describe("OpenReturns API integration", () => {
+  it("runs the full shopper portal lookup -> submit -> status flow", async () => {
+    const env = { DB: createTestD1(), CLAWNIFY_ORG_ID: "org_demo" };
+
+    // 1. Public SSR portal renders cleanly.
+    const portalHtml = await app.request("/portal", {}, env);
+    expect(portalHtml.status).toBe(200);
+    expect(await portalHtml.text()).toContain("Northlight Supply");
+
+    // 2. Wrong email is rejected.
+    const badLookup = await app.request(
+      "/api/portal/lookup",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_number: "#1058", email: "wrong@example.com" }),
+      },
+      env,
+    );
+    expect(badLookup.status).toBe(404);
+
+    // 3. Valid order + email lookup returns session token and eligible line items.
+    const lookupRes = await app.request(
+      "/api/portal/lookup",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_number: "1058", email: "claire.bennett@example.com" }),
+      },
+      env,
+    );
+    expect(lookupRes.status).toBe(200);
+    const lookup = (await lookupRes.json()) as {
+      token: string;
+      order: {
+        order_number: string;
+        line_items: Array<{ fulfillment_line_item_id: string; sku: string; title: string; unit_price_cents: number }>;
+      };
+    };
+    expect(lookup.token).toBeTruthy();
+    expect(lookup.order.order_number).toBe("#1058");
+    const firstItem = lookup.order.line_items[0];
+    expect(firstItem).toBeDefined();
+
+    // 4. Submit store credit return and verify 10% bonus + waived shipping fee.
+    const submitRes = await app.request(
+      "/api/portal/submit",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: lookup.token,
+          reason: "too_small",
+          resolution: "store_credit",
+          customer_note: "Need next size up via credit",
+          items: [
+            {
+              fulfillment_line_item_id: firstItem.fulfillment_line_item_id,
+              sku: firstItem.sku,
+              title: firstItem.title,
+              quantity: 1,
+              unit_price_cents: firstItem.unit_price_cents,
+            },
+          ],
+        }),
+      },
+      env,
+    );
+    expect(submitRes.status).toBe(200);
+    const created = (await submitRes.json()) as {
+      id: string;
+      rma_number: string;
+      status: string;
+      shipping_fee_cents: number;
+      bonus_credit_cents: number;
+      net_payout_cents: number;
+    };
+    expect(created.rma_number).toMatch(/^#1058-R/);
+    expect(created.status).toBe("approved");
+    expect(created.shipping_fee_cents).toBe(0);
+    expect(created.bonus_credit_cents).toBe(Math.round(firstItem.unit_price_cents * 0.1));
+    expect(created.net_payout_cents).toBe(firstItem.unit_price_cents + created.bonus_credit_cents);
+
+    // 5. Public status hides tracking/label without verified email, and shows them when verified.
+    const anonStatus = await app.request("/api/portal/status/%231042-R1", {}, env);
+    expect(anonStatus.status).toBe(200);
+    const anonData = (await anonStatus.json()) as { tracking_number: string; status: string };
+    expect(anonData.status).toBe("in_transit");
+    expect(anonData.tracking_number).toBe("");
+
+    const verifiedStatus = await app.request(
+      "/api/portal/status/%231042-R1?email=maya.lin@example.com",
+      {},
+      env,
+    );
+    expect(verifiedStatus.status).toBe(200);
+    const verifiedData = (await verifiedStatus.json()) as { tracking_number: string };
+    expect(verifiedData.tracking_number).toBe("9400111899223847102931");
+  });
+
+  it("enforces human approval guardrails on agent callers for declines, policy edits, and flagged returns", async () => {
+    const env = { DB: createTestD1(), CLAWNIFY_ORG_ID: "org_demo" };
+
+    // Seed contains ret-01 (fraud_flag = 1, requires_human_approval = 1, #1053-R1) and ret-02 (requires_human_approval = 1, #1045-R1).
+    const agentApproveFlagged = await app.request(
+      "/api/returns/ret-02/approve",
+      {
+        method: "POST",
+        headers: { ...AGENT_HEADERS, "Content-Type": "application/json" },
+        body: JSON.stringify({ note: "Trying to auto-approve held return" }),
+      },
+      env,
+    );
+    expect(agentApproveFlagged.status).toBe(403);
+
+    // Agent cannot decline a return.
+    const agentDecline = await app.request(
+      "/api/returns/ret-02/decline",
+      {
+        method: "POST",
+        headers: { ...AGENT_HEADERS, "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "RETURN_PERIOD_ENDED", note: "Outside window" }),
+      },
+      env,
+    );
+    expect(agentDecline.status).toBe(403);
+
+    // Agent cannot overwrite store return policy.
+    const agentPolicy = await app.request(
+      "/api/policy",
+      {
+        method: "PUT",
+        headers: { ...AGENT_HEADERS, "Content-Type": "application/json" },
+        body: JSON.stringify({ return_window_days: 90 }),
+      },
+      env,
+    );
+    expect(agentPolicy.status).toBe(403);
+
+    // Human owner CAN approve held return and export a chargeback evidence packet.
+    const humanApprove = await app.request(
+      "/api/returns/ret-02/approve",
+      {
+        method: "POST",
+        headers: { ...HUMAN_HEADERS, "Content-Type": "application/json" },
+        body: JSON.stringify({ note: "Reviewed photo evidence; approved." }),
+      },
+      env,
+    );
+    expect(humanApprove.status).toBe(200);
+
+    const packetJson = await app.request("/api/returns/ret-01/evidence-packet", { headers: HUMAN_HEADERS }, env);
+    expect(packetJson.status).toBe(200);
+    const packet = (await packetJson.json()) as {
+      rma_number: string;
+      audit_trail: Array<{ event_type: string }>;
+    };
+    expect(packet.rma_number).toBe("#1053-R1");
+    expect(packet.audit_trail.some((e) => e.event_type === "warehouse_inspected")).toBe(true);
+
+    const packetHtml = await app.request(
+      "/api/returns/ret-01/evidence-packet?format=html",
+      { headers: HUMAN_HEADERS },
+      env,
+    );
+    expect(packetHtml.status).toBe(200);
+    expect(await packetHtml.text()).toContain("Return &amp; Inspection Evidence Packet");
+  });
+
+  it("verifies Shopify webhook HMAC signatures and computes analytics + widgets", async () => {
+    const secret = "shpss_integration_test_secret";
+    const env = { DB: createTestD1(), CLAWNIFY_ORG_ID: "org_demo", SHOPIFY_WEBHOOK_SECRET: secret };
+    const payload = JSON.stringify({
+      id: 999001,
+      name: "#1099-R1",
+      status: "OPEN",
+      order: { id: 888001, name: "#1099" },
+    });
+
+    const badSig = await app.request(
+      "/api/webhooks/shopify",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Shopify-Topic": "returns/request",
+          "X-Shopify-Hmac-Sha256": "invalid",
+        },
+        body: payload,
+      },
+      env,
+    );
+    expect(badSig.status).toBe(401);
+
+    const validSig = await computeHmac(payload, secret);
+    const okHook = await app.request(
+      "/api/webhooks/shopify",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Shopify-Topic": "returns/request",
+          "X-Shopify-Hmac-Sha256": validSig,
+        },
+        body: payload,
+      },
+      env,
+    );
+    expect(okHook.status).toBe(200);
+
+    const analyticsRes = await app.request("/api/analytics", { headers: HUMAN_HEADERS }, env);
+    expect(analyticsRes.status).toBe(200);
+    const analytics = (await analyticsRes.json()) as {
+      summary: { total_returns: number; retention_rate: number };
+    };
+    expect(analytics.summary.total_returns).toBeGreaterThanOrEqual(6);
+    expect(analytics.summary.retention_rate).toBeGreaterThan(0);
+
+    const widgetsRes = await app.request("/api/widgets", { headers: HUMAN_HEADERS }, env);
+    expect(widgetsRes.status).toBe(200);
+  });
+});

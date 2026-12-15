@@ -1,0 +1,9 @@
+verifyDepsBeforeRun: false
+onlyBuiltDependencies:
+  - esbuild
+  - workerd
+allowBuilds:
+  esbuild: true
+  workerd: true
+minimumReleaseAgeExclude:
+  - '@clawnify/app@0.4.8 || 0.4.9'

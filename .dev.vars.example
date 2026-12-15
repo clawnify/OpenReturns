@@ -1,0 +1,14 @@
+# Copy to .dev.vars for local development outside Clawnify.
+# Inside Clawnify, connect shopify-api-key, easypost, or shippo from Integrations
+# or add these values in Settings -> Environment Variables.
+
+MERCHANT_NAME=Northlight Supply
+
+# Shopify Admin GraphQL API (custom app token with read_orders, read_returns, write_returns, read_products)
+SHOPIFY_SHOP_DOMAIN=
+SHOPIFY_ADMIN_TOKEN=
+SHOPIFY_WEBHOOK_SECRET=
+
+# Optional carrier label providers (your own negotiated or commercial rates)
+EASYPOST_API_KEY=
+SHIPPO_API_KEY=
