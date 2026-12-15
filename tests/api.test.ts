@@ -316,4 +316,27 @@ describe("OpenReturns API integration", () => {
     const widgetsRes = await app.request("/api/widgets", { headers: HUMAN_HEADERS }, env);
     expect(widgetsRes.status).toBe(200);
   });
+
+  it("serves the portal's code from its own origin and keeps the URL's RMA as data", async () => {
+    const env = { DB: createTestD1(), CLAWNIFY_ORG_ID: "org_demo" };
+
+    const script = await app.request("/portal/app.js", {}, env);
+    expect(script.status).toBe(200);
+    expect(script.headers.get("Content-Type")).toContain("text/javascript");
+    const code = await script.text();
+    expect(() => new Function(code)).not.toThrow();
+
+    // No inline code for a `script-src 'self'` policy to block, and an RMA that
+    // tries to close the data block stays inside it.
+    const rma = "</script><script>alert(1)</script>";
+    const page = await app.request(`/portal/${encodeURIComponent(rma)}`, {}, env);
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html.match(/<script\b[^>]*>/g)).toEqual([
+      '<script type="application/json" id="portal-data">',
+      '<script src="/portal/app.js">',
+    ]);
+    const data = html.match(/id="portal-data">([\s\S]*?)<\/script>/)?.[1] ?? "";
+    expect(JSON.parse(data).initialRma).toBe(rma);
+  });
 });
