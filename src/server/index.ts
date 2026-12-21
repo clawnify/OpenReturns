@@ -1923,7 +1923,7 @@ app.openapi(
   async (c) => {
     if (!(await isShopifyConnected(c.env))) {
       return c.json(
-        { error: "Shopify is not connected. Connect shopify-api-key in Integrations or set SHOPIFY_SHOP_DOMAIN and SHOPIFY_ADMIN_TOKEN." },
+        { error: "Shopify is not connected. Connect Shopify in Integrations or set SHOPIFY_SHOP_DOMAIN and SHOPIFY_ADMIN_TOKEN." },
         400,
       );
     }

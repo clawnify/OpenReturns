@@ -219,7 +219,7 @@ export function SettingsPage() {
   const cards = [
     {
       name: "Shopify Admin API",
-      slug: "shopify-api-key",
+      slug: "shopify",
       connected: Boolean(connections?.shopify),
       desc: "Order lookup in the shopper portal, returnCreate / returnApproveRequest / reverseDelivery sync, and order pulling.",
     },

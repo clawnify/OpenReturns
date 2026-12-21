@@ -53,11 +53,13 @@ Copy `.dev.vars.example` to `.dev.vars` for standalone local runs, or connect in
 
 | Integration / variable | Purpose |
 | --- | --- |
-| `shopify-api-key` (or `SHOPIFY_SHOP_DOMAIN` + `SHOPIFY_ADMIN_TOKEN`) | Shopify GraphQL Admin API order lookup and return lifecycle sync |
+| `shopify` (or `SHOPIFY_SHOP_DOMAIN` + `SHOPIFY_ADMIN_TOKEN`) | Shopify GraphQL Admin API order lookup and return lifecycle sync |
 | `easypost` (or `EASYPOST_API_KEY`) | Carrier return rate shopping and prepaid label purchase |
 | `shippo` (or `SHIPPO_API_KEY`) | Scan-based prepaid return labels |
 | `SHOPIFY_WEBHOOK_SECRET` | Optional HMAC verification for `POST /api/webhooks/shopify` |
 | `MERCHANT_NAME` | Default brand name shown in the shopper portal and evidence packets |
+
+Shoppers' names, emails and addresses are protected customer fields in Shopify. A store connection without access to them still syncs orders and returns, with those fields blank. The shopper portal then can't match a shopper's email to an order, and a return label has no shopper address to start from.
 
 ## Architecture
 

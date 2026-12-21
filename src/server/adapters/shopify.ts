@@ -23,7 +23,7 @@ export async function isShopifyConnected(env: ShopifyEnv): Promise<boolean> {
   if (env.CREDENTIALS && env.CLAWNIFY_ORG_ID) {
     try {
       const list = await env.CREDENTIALS.listConnected(env.CLAWNIFY_ORG_ID);
-      if (list.includes("shopify-api-key")) return true;
+      if (list.includes("shopify")) return true;
     } catch {
       // Ignore broker check failure and report disconnected.
     }
@@ -32,10 +32,24 @@ export async function isShopifyConnected(env: ShopifyEnv): Promise<boolean> {
 }
 
 /**
+ * The errors in a GraphQL answer that mean the call failed.
+ *
+ * Shopify redacts each protected customer field (name, email, phone, address)
+ * the store has not granted: the field comes back null with an entry such as
+ * "This app is not approved to use the email field." The rest of the answer is
+ * good, so those entries are left out. A denied object ("not approved to access
+ * the Customer object") and any other error still fail the call.
+ */
+export function fatalErrors(errors: Array<{ message: string }> | undefined): Array<{ message: string }> {
+  return (errors ?? []).filter((e) => !/\bnot approved to use the \w+ field\b/i.test(e.message));
+}
+
+/**
  * Call Shopify's GraphQL Admin API.
- * Prefers Clawnify's platform broker (`shopify-api-key`) when connected,
- * and falls back to `SHOPIFY_SHOP_DOMAIN` + `SHOPIFY_ADMIN_TOKEN` for
- * standalone/self-hosted installs.
+ * Prefers the workspace's Shopify connection when there is one: Clawnify signs
+ * the request and the store's token never reaches the app. Falls back to
+ * `SHOPIFY_SHOP_DOMAIN` + `SHOPIFY_ADMIN_TOKEN` for standalone/self-hosted
+ * installs.
  */
 async function gql<T = Record<string, unknown>>(
   env: ShopifyEnv,
@@ -47,20 +61,16 @@ async function gql<T = Record<string, unknown>>(
   if (env.CREDENTIALS && env.CLAWNIFY_ORG_ID) {
     try {
       const connected = await env.CREDENTIALS.listConnected(env.CLAWNIFY_ORG_ID);
-      if (connected.includes("shopify-api-key")) {
-        const client = connect("shopify-api-key", env);
-        const res = await client.request({
+      if (connected.includes("shopify")) {
+        // rawRequest throws on an HTTP status of 400 or more.
+        const res = await connect("shopify", env).rawRequest({
           method: "POST",
           endpoint: `/admin/api/${API_VERSION}/graphql.json`,
           body: { query, variables },
         });
-        if (res.status >= 400) {
-          throw new ShopifyError(`Shopify HTTP ${res.status}`, res.status);
-        }
-        body = (res.data ?? {}) as { data?: T; errors?: Array<{ message: string }> };
-        if (body.errors?.length) {
-          throw new ShopifyError(body.errors.map((e) => e.message).join("; "));
-        }
+        body = (res ?? {}) as { data?: T; errors?: Array<{ message: string }> };
+        const failed = fatalErrors(body.errors);
+        if (failed.length) throw new ShopifyError(failed.map((e) => e.message).join("; "));
         if (!body.data) throw new ShopifyError("Shopify returned no data");
         return body.data;
       }
@@ -74,7 +84,7 @@ async function gql<T = Record<string, unknown>>(
 
   if (!env.SHOPIFY_SHOP_DOMAIN || !env.SHOPIFY_ADMIN_TOKEN) {
     throw new ShopifyError(
-      "Shopify is not connected. Connect shopify-api-key in Integrations or set SHOPIFY_SHOP_DOMAIN and SHOPIFY_ADMIN_TOKEN.",
+      "Shopify is not connected. Connect Shopify in Integrations or set SHOPIFY_SHOP_DOMAIN and SHOPIFY_ADMIN_TOKEN.",
     );
   }
 
@@ -95,7 +105,8 @@ async function gql<T = Record<string, unknown>>(
   };
 
   if (!res.ok) throw new ShopifyError(`Shopify HTTP ${res.status}`, res.status);
-  if (body.errors?.length) throw new ShopifyError(body.errors.map((e) => e.message).join("; "));
+  const failed = fatalErrors(body.errors);
+  if (failed.length) throw new ShopifyError(failed.map((e) => e.message).join("; "));
   if (!body.data) throw new ShopifyError("Shopify returned no data");
   return body.data;
 }
