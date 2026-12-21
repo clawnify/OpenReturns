@@ -1,7 +1,9 @@
-# Copy to .dev.vars for local development outside Clawnify.
-# Inside Clawnify, connect Shopify, EasyPost, or Shippo from Integrations
-# or add these values in Settings -> Environment Variables.
+# Copy to .dev.vars to run the app outside Clawnify.
+# On Clawnify, connect Shopify, EasyPost or Shippo in Settings -> Integrations,
+# and set the brand name in the app's own settings. The only environment
+# variable there is SHOPIFY_WEBHOOK_SECRET.
 
+# Brand name on the first run; change it in the app's settings after that.
 MERCHANT_NAME=Northlight Supply
 
 # Shopify Admin GraphQL API (custom app token with read_orders, read_returns, write_returns, read_products)

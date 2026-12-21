@@ -24,6 +24,7 @@ import {
   isShopifyConnected,
   listRecentOrdersWithReturns,
   lookupOrderByNumber,
+  shopifyNotConnectedMessage,
   verifyShopifyWebhookHmac,
   type ShopifyOrderNode,
 } from "./adapters/shopify.js";
@@ -1923,7 +1924,7 @@ app.openapi(
   async (c) => {
     if (!(await isShopifyConnected(c.env))) {
       return c.json(
-        { error: "Shopify is not connected. Connect Shopify in Integrations or set SHOPIFY_SHOP_DOMAIN and SHOPIFY_ADMIN_TOKEN." },
+        { error: shopifyNotConnectedMessage(c.env) },
         400,
       );
     }
@@ -1992,11 +1993,14 @@ app.openapi(
 
 app.post("/api/webhooks/shopify", async (c) => {
   const rawBody = await c.req.text();
-  if (c.env.SHOPIFY_WEBHOOK_SECRET) {
-    const hmac = c.req.header("X-Shopify-Hmac-Sha256");
-    const valid = await verifyShopifyWebhookHmac(rawBody, hmac, c.env.SHOPIFY_WEBHOOK_SECRET);
-    if (!valid) return c.json({ error: "Invalid Shopify webhook HMAC signature." }, 401);
+  // The route is public, so a webhook counts only when it is signed. Without a
+  // secret nothing can be checked, and the app relies on "Pull Shopify orders".
+  if (!c.env.SHOPIFY_WEBHOOK_SECRET) {
+    return c.json({ error: "Shopify webhooks are not set up on this app: add SHOPIFY_WEBHOOK_SECRET." }, 401);
   }
+  const hmac = c.req.header("X-Shopify-Hmac-Sha256");
+  const valid = await verifyShopifyWebhookHmac(rawBody, hmac, c.env.SHOPIFY_WEBHOOK_SECRET);
+  if (!valid) return c.json({ error: "Invalid Shopify webhook HMAC signature." }, 401);
 
   const topic = c.req.header("X-Shopify-Topic") || "returns/update";
   const payload = safeJsonParse<Record<string, unknown>>(rawBody, {});

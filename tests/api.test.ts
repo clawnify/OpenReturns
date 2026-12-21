@@ -264,6 +264,24 @@ describe("OpenReturns API integration", () => {
     expect(await packetHtml.text()).toContain("Return &amp; Inspection Evidence Packet");
   });
 
+  it("refuses every Shopify webhook while no webhook secret is set", async () => {
+    const env = { DB: createTestD1(), CLAWNIFY_ORG_ID: "org_demo" };
+    const forged = await app.request(
+      "/api/webhooks/shopify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Shopify-Topic": "returns/update" },
+        body: JSON.stringify({ id: 999002, name: "#1100-R1", status: "CLOSED" }),
+      },
+      env,
+    );
+    expect(forged.status).toBe(401);
+
+    const list = await app.request("/api/returns", { headers: HUMAN_HEADERS }, env);
+    const body = JSON.stringify(await list.json());
+    expect(body).not.toContain("#1100-R1");
+  });
+
   it("verifies Shopify webhook HMAC signatures and computes analytics + widgets", async () => {
     const secret = "shpss_integration_test_secret";
     const env = { DB: createTestD1(), CLAWNIFY_ORG_ID: "org_demo", SHOPIFY_WEBHOOK_SECRET: secret };

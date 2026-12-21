@@ -49,15 +49,17 @@ Open the merchant dashboard at `http://localhost:5173` and the public shopper po
 
 ## Configuration
 
-Copy `.dev.vars.example` to `.dev.vars` for standalone local runs, or connect integrations in your Clawnify workspace:
+On Clawnify, connect the integrations in your workspace: the store's and carriers' keys stay with Clawnify and never reach the app. The only environment variable there is `SHOPIFY_WEBHOOK_SECRET`. To run the app on its own, copy `.dev.vars.example` to `.dev.vars` and set the variables instead.
 
-| Integration / variable | Purpose |
-| --- | --- |
-| `shopify` (or `SHOPIFY_SHOP_DOMAIN` + `SHOPIFY_ADMIN_TOKEN`) | Shopify GraphQL Admin API order lookup and return lifecycle sync |
-| `easypost` (or `EASYPOST_API_KEY`) | Carrier return rate shopping and prepaid label purchase |
-| `shippo` (or `SHIPPO_API_KEY`) | Scan-based prepaid return labels |
-| `SHOPIFY_WEBHOOK_SECRET` | Optional HMAC verification for `POST /api/webhooks/shopify` |
-| `MERCHANT_NAME` | Default brand name shown in the shopper portal and evidence packets |
+| On Clawnify | Running on its own | Purpose |
+| --- | --- | --- |
+| Shopify integration | `SHOPIFY_SHOP_DOMAIN` + `SHOPIFY_ADMIN_TOKEN` | Shopify GraphQL Admin API order lookup and return lifecycle sync |
+| EasyPost integration | `EASYPOST_API_KEY` | Carrier return rate shopping and prepaid label purchase |
+| Shippo integration | `SHIPPO_API_KEY` | Scan-based prepaid return labels |
+| `SHOPIFY_WEBHOOK_SECRET` | `SHOPIFY_WEBHOOK_SECRET` | Verifies `X-Shopify-Hmac-Sha256` on `POST /api/webhooks/shopify`. Without it the app refuses Shopify webhooks, and **Pull Shopify orders** keeps returns in sync |
+| The app's settings | `MERCHANT_NAME` (first run only) | Brand name shown in the shopper portal and evidence packets |
+
+With an integration connected, the app uses it alone: a failed call is reported, not retried with an environment variable.
 
 Shoppers' names, emails and addresses are protected customer fields in Shopify. A store connection without access to them still syncs orders and returns, with those fields blank. The shopper portal then can't match a shopper's email to an order, and a return label has no shopper address to start from.
 

@@ -239,7 +239,7 @@ export function SettingsPage() {
       name: "Shopify Webhook HMAC",
       slug: "SHOPIFY_WEBHOOK_SECRET",
       connected: Boolean(connections?.webhook_secret_configured),
-      desc: "Verifies X-Shopify-Hmac-Sha256 on POST /api/webhooks/shopify for returns/request and returns/update events.",
+      desc: "Verifies X-Shopify-Hmac-Sha256 on POST /api/webhooks/shopify for returns/request and returns/update events. Without it the app refuses Shopify webhooks, and Pull Shopify orders keeps returns in sync.",
     },
   ];
 
