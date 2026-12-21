@@ -1,4 +1,5 @@
 import { connect, type ConnectionsEnv } from "@clawnify/connections";
+import type { ReturnReason } from "../types.js";
 
 const API_VERSION = "2026-07";
 
@@ -225,6 +226,53 @@ export async function lookupOrderByNumber(
     data.orders.nodes[0] ??
     null
   );
+}
+
+/**
+ * The app's reason for a Shopify return reason handle (ReturnReasonDefinition
+ * `handle`, such as "too-small" or "damaged-or-defective"). Shopify's library
+ * has more reasons than the app; the rest count as "other".
+ */
+export function reasonFromShopifyHandle(handle: string | null | undefined): ReturnReason {
+  const h = (handle ?? "").toLowerCase().replace(/_\d+$/, "").replace(/_/g, "-");
+  if (!h) return "other";
+  if (/too-small|too-tight|size-too-small/.test(h)) return "too_small";
+  if (/too-big|too-large|too-loose|size-too-large/.test(h)) return "too_large";
+  if (/defective/.test(h)) return "defective";
+  if (/damaged/.test(h)) return "damaged";
+  if (/wrong-item|received-the-wrong/.test(h)) return "wrong_item";
+  if (/not-as-described/.test(h)) return "not_as_described";
+  if (/changed-my-mind|changed-mind|unwanted|no-longer-needed/.test(h)) return "changed_mind";
+  return "other";
+}
+
+/**
+ * The reason a return was made for, read from its line items. A return with
+ * several reasons takes the first item's. "other" when Shopify gives none or
+ * the call fails: the reason never stops a return from being recorded.
+ */
+export async function fetchReturnReason(env: ShopifyEnv, returnId: string): Promise<ReturnReason> {
+  try {
+    const data = await gql<{
+      return: {
+        returnLineItems: { nodes: Array<{ returnReasonDefinition: { handle: string } | null }> };
+      } | null;
+    }>(
+      env,
+      `query($id: ID!) {
+        return(id: $id) {
+          returnLineItems(first: 10) { nodes { returnReasonDefinition { handle } } }
+        }
+      }`,
+      { id: returnId },
+    );
+    const handles = (data.return?.returnLineItems.nodes ?? [])
+      .map((n) => n.returnReasonDefinition?.handle)
+      .filter((h): h is string => !!h);
+    return reasonFromShopifyHandle(handles[0]);
+  } catch {
+    return "other";
+  }
 }
 
 export async function listRecentOrdersWithReturns(

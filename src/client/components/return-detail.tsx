@@ -303,7 +303,7 @@ export function ReturnDetail() {
               <div className="flex justify-between">
                 <dt className="text-muted">Restocking fee</dt>
                 <dd className="tnum text-foreground">
-                  {ret.restocking_fee_cents > 0 ? `-${fmtMoney(ret.restocking_fee_cents, ret.currency)}` : "$0.00"}
+                  {ret.restocking_fee_cents > 0 ? `-${fmtMoney(ret.restocking_fee_cents, ret.currency)}` : fmtMoney(0, ret.currency)}
                 </dd>
               </div>
               {ret.bonus_credit_cents > 0 ? (

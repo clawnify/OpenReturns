@@ -429,7 +429,7 @@ export function PolicyPage() {
                   <div className="flex justify-between">
                     <dt className="text-muted">Store credit bonus</dt>
                     <dd className="tnum text-success">
-                      {simResult.bonusCreditCents > 0 ? `+${fmtMoney(simResult.bonusCreditCents, policy.currency)}` : "$0.00"}
+                      {simResult.bonusCreditCents > 0 ? `+${fmtMoney(simResult.bonusCreditCents, policy.currency)}` : fmtMoney(0, policy.currency)}
                     </dd>
                   </div>
                   <div className="flex justify-between border-t border-border pt-1.5 font-semibold">
