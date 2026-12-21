@@ -59,6 +59,8 @@ Copy `.dev.vars.example` to `.dev.vars` for standalone local runs, or connect in
 | `SHOPIFY_WEBHOOK_SECRET` | Optional HMAC verification for `POST /api/webhooks/shopify` |
 | `MERCHANT_NAME` | Default brand name shown in the shopper portal and evidence packets |
 
+Shoppers' names, emails and addresses are protected customer fields in Shopify. A store connection without access to them still syncs orders and returns, with those fields blank. The shopper portal then can't match a shopper's email to an order, and a return label has no shopper address to start from.
+
 ## Architecture
 
 - **Frontend:** React 19, TypeScript, Tailwind CSS v4, React Router

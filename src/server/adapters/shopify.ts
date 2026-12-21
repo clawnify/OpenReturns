@@ -32,6 +32,19 @@ export async function isShopifyConnected(env: ShopifyEnv): Promise<boolean> {
 }
 
 /**
+ * The errors in a GraphQL answer that mean the call failed.
+ *
+ * Shopify redacts each protected customer field (name, email, phone, address)
+ * the store has not granted: the field comes back null with an entry such as
+ * "This app is not approved to use the email field." The rest of the answer is
+ * good, so those entries are left out. A denied object ("not approved to access
+ * the Customer object") and any other error still fail the call.
+ */
+export function fatalErrors(errors: Array<{ message: string }> | undefined): Array<{ message: string }> {
+  return (errors ?? []).filter((e) => !/\bnot approved to use the \w+ field\b/i.test(e.message));
+}
+
+/**
  * Call Shopify's GraphQL Admin API.
  * Prefers the workspace's Shopify connection when there is one: Clawnify signs
  * the request and the store's token never reaches the app. Falls back to
@@ -56,9 +69,8 @@ async function gql<T = Record<string, unknown>>(
           body: { query, variables },
         });
         body = (res ?? {}) as { data?: T; errors?: Array<{ message: string }> };
-        if (body.errors?.length) {
-          throw new ShopifyError(body.errors.map((e) => e.message).join("; "));
-        }
+        const failed = fatalErrors(body.errors);
+        if (failed.length) throw new ShopifyError(failed.map((e) => e.message).join("; "));
         if (!body.data) throw new ShopifyError("Shopify returned no data");
         return body.data;
       }
@@ -93,7 +105,8 @@ async function gql<T = Record<string, unknown>>(
   };
 
   if (!res.ok) throw new ShopifyError(`Shopify HTTP ${res.status}`, res.status);
-  if (body.errors?.length) throw new ShopifyError(body.errors.map((e) => e.message).join("; "));
+  const failed = fatalErrors(body.errors);
+  if (failed.length) throw new ShopifyError(failed.map((e) => e.message).join("; "));
   if (!body.data) throw new ShopifyError("Shopify returned no data");
   return body.data;
 }
