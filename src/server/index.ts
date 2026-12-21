@@ -21,6 +21,7 @@ import {
   closeShopifyReturn,
   createShopifyReturn,
   declineShopifyReturnRequest,
+  fetchReturnReason,
   isShopifyConnected,
   listRecentOrdersWithReturns,
   lookupOrderByNumber,
@@ -1791,7 +1792,7 @@ app.openapi(
     },
   }),
   async (c) => {
-    const [totals, byReason, byResolution, topSkus] = await Promise.all([
+    const [totals, byReason, byResolution, topSkus, topCurrency, policy] = await Promise.all([
       get<{
         total_returns: number;
         pending_review: number;
@@ -1826,6 +1827,11 @@ app.openapi(
          order by units desc, value_cents desc
          limit 8`,
       ),
+      get<{ currency: string }>(
+        // Rows a webhook created carry no amount and the column's default currency.
+        "select upper(currency) as currency from returns where items_subtotal_cents > 0 group by upper(currency) order by count(*) desc limit 1",
+      ),
+      loadPolicy(),
     ]);
 
     const gross = totals?.gross_value_cents ?? 0;
@@ -1842,6 +1848,9 @@ app.openapi(
         retention_rate: gross > 0 ? retained / gross : 0,
         refunded_value_cents: totals?.refunded_value_cents ?? 0,
         label_spend_cents: totals?.label_spend_cents ?? 0,
+        // The totals add up returns in one currency: the store's, which is the
+        // one most returns are in, or the policy's before there are any.
+        currency: topCurrency?.currency || policy.currency || "USD",
       },
       by_reason: byReason,
       by_resolution: byResolution,
@@ -1951,7 +1960,10 @@ app.openapi(
       syncedOrders++;
 
       for (const r of node.returns.nodes) {
-        const existing = await get<{ id: string }>("select id from returns where external_id = ?", [r.id]);
+        const existing = await get<{ id: string; reason: string }>(
+          "select id, reason from returns where external_id = ?",
+          [r.id],
+        );
         const mappedStatus =
           r.status === "REQUESTED"
             ? "requested"
@@ -1969,19 +1981,25 @@ app.openapi(
                id, rma_number, external_id, reverse_fulfillment_order_id, order_id, order_number,
                source, status, resolution, reason, customer_name, customer_email, currency,
                items_subtotal_cents, net_payout_cents, policy_verdict, shopify_synced, created_by
-             ) values (?, ?, ?, ?, ?, ?, 'shopify_webhook', ?, 'refund', 'other', ?, ?, ?, ?, ?, 'hold_for_review', 1, 'Shopify Sync')`,
+             ) values (?, ?, ?, ?, ?, ?, 'shopify_webhook', ?, 'refund', ?, ?, ?, ?, ?, ?, 'hold_for_review', 1, 'Shopify Sync')`,
             [
               rid, r.name || (await nextRmaNumber(norm.order_number)), r.id,
               r.reverseFulfillmentOrders.nodes[0]?.id || "", norm.id, norm.order_number,
-              mappedStatus, norm.customer_name, norm.customer_email, norm.currency,
+              mappedStatus, await fetchReturnReason(c.env, r.id),
+              norm.customer_name, norm.customer_email, norm.currency,
               norm.subtotal_cents, norm.subtotal_cents,
             ],
           );
           syncedReturns++;
         } else {
+          // A return recorded before its reason was read gets it while still open.
+          const reason =
+            existing.reason === "other" && (mappedStatus === "requested" || mappedStatus === "approved")
+              ? await fetchReturnReason(c.env, r.id)
+              : existing.reason;
           await run(
-            "update returns set status = ?, reverse_fulfillment_order_id = ?, shopify_synced = 1, updated_at = datetime('now') where id = ?",
-            [mappedStatus, r.reverseFulfillmentOrders.nodes[0]?.id || "", existing.id],
+            "update returns set status = ?, reason = ?, reverse_fulfillment_order_id = ?, shopify_synced = 1, updated_at = datetime('now') where id = ?",
+            [mappedStatus, reason, r.reverseFulfillmentOrders.nodes[0]?.id || "", existing.id],
           );
         }
       }
@@ -2037,8 +2055,8 @@ app.post("/api/webhooks/shopify", async (c) => {
     `insert into returns (
        id, rma_number, external_id, order_number, source, status, resolution, reason,
        customer_email, policy_verdict, requires_human_approval, shopify_synced, created_by
-     ) values (?, ?, ?, ?, 'shopify_webhook', ?, 'refund', 'other', '', 'hold_for_review', 1, 1, 'Shopify Webhook')`,
-    [id, rmaName, externalId, rmaName.split("-R")[0] || rmaName, mappedStatus],
+     ) values (?, ?, ?, ?, 'shopify_webhook', ?, 'refund', ?, '', 'hold_for_review', 1, 1, 'Shopify Webhook')`,
+    [id, rmaName, externalId, rmaName.split("-R")[0] || rmaName, mappedStatus, await fetchReturnReason(c.env, externalId)],
   );
   await recordEvent(id, "shopify_webhook", "Shopify", topic, `Ingested return ${rmaName} via ${topic}.`);
   return c.json({ ok: true, return_id: id });

@@ -173,6 +173,8 @@ export interface AnalyticsSnapshot {
     retention_rate: number;
     refunded_value_cents: number;
     label_spend_cents: number;
+    /** The store's currency, which the totals are in. */
+    currency: string;
   };
   by_reason: Array<{ reason: string; count: number; value_cents: number }>;
   by_resolution: Array<{ resolution: string; count: number; value_cents: number }>;
@@ -412,6 +414,11 @@ export const api = {
     });
   },
 };
+
+/** "1 order", "2 orders". */
+export function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
 
 export function fmtMoney(cents: number, currency = "USD"): string {
   try {

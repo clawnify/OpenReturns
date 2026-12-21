@@ -3,6 +3,7 @@ import { CheckCircle2, CircleDashed, RefreshCw, Save } from "lucide-react";
 import {
   api,
   fmtMoney,
+  plural,
   REASON_LABELS,
   RESOLUTION_LABELS,
   type AnalyticsSnapshot,
@@ -55,21 +56,21 @@ export function AnalyticsPage() {
           <div className="edge-card p-4">
             <div className="stat-label">Revenue retained</div>
             <div className="mt-1.5 tnum text-lg font-semibold text-foreground">
-              {fmtMoney(summary.retained_value_cents)}
+              {fmtMoney(summary.retained_value_cents, summary.currency)}
             </div>
-            <div className="mt-0.5 tnum text-xs text-muted">of {fmtMoney(summary.gross_value_cents)} gross</div>
+            <div className="mt-0.5 tnum text-xs text-muted">of {fmtMoney(summary.gross_value_cents, summary.currency)} gross</div>
           </div>
           <div className="edge-card p-4">
             <div className="stat-label">Cash refunded</div>
             <div className="mt-1.5 tnum text-lg font-semibold text-foreground">
-              {fmtMoney(summary.refunded_value_cents)}
+              {fmtMoney(summary.refunded_value_cents, summary.currency)}
             </div>
             <div className="mt-0.5 tnum text-xs text-muted">{summary.total_returns} total RMAs</div>
           </div>
           <div className="edge-card p-4">
             <div className="stat-label">Return postage</div>
             <div className="mt-1.5 tnum text-lg font-semibold text-foreground">
-              {fmtMoney(summary.label_spend_cents)}
+              {fmtMoney(summary.label_spend_cents, summary.currency)}
             </div>
             <div className="mt-0.5 tnum text-xs text-muted">{summary.fraud_flagged} fraud flagged</div>
           </div>
@@ -89,7 +90,7 @@ export function AnalyticsPage() {
                         {RESOLUTION_LABELS[row.resolution as ReturnResolution] ?? row.resolution}
                       </span>
                       <span className="tnum text-muted">
-                        {row.count} {row.count === 1 ? "RMA" : "RMAs"} · {fmtMoney(row.value_cents)}
+                        {row.count} {row.count === 1 ? "RMA" : "RMAs"} · {fmtMoney(row.value_cents, summary.currency)}
                       </span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-sm bg-sunken">
@@ -116,7 +117,7 @@ export function AnalyticsPage() {
                         {REASON_LABELS[row.reason as ReturnReason] ?? row.reason}
                       </span>
                       <span className="tnum text-muted">
-                        {row.count} {row.count === 1 ? "RMA" : "RMAs"} · {fmtMoney(row.value_cents)}
+                        {row.count} {row.count === 1 ? "RMA" : "RMAs"} · {fmtMoney(row.value_cents, summary.currency)}
                       </span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-sm bg-sunken">
@@ -150,7 +151,7 @@ export function AnalyticsPage() {
                     <td className="tnum px-4 py-2.5 text-xs text-muted">{sku.sku || "-"}</td>
                     <td className="tnum px-4 py-2.5 text-right text-foreground">{sku.units}</td>
                     <td className="tnum px-4 py-2.5 text-right font-medium text-foreground">
-                      {fmtMoney(sku.value_cents)}
+                      {fmtMoney(sku.value_cents, summary.currency)}
                     </td>
                   </tr>
                 ))}
@@ -206,7 +207,7 @@ export function SettingsPage() {
     try {
       const res = await api.syncShopify();
       setToast({
-        message: `Synced ${res.synced_orders} Shopify orders and ${res.synced_returns} returns.`,
+        message: `Synced ${plural(res.synced_orders, "Shopify order", "Shopify orders")} and ${plural(res.synced_returns, "return", "returns")}.`,
         tone: "success",
       });
     } catch (err) {

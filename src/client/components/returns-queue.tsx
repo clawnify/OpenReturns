@@ -5,6 +5,7 @@ import { useHostChanges } from "@clawnify/app/client";
 import {
   api,
   fmtMoney,
+  plural,
   fmtRelativeDate,
   REASON_LABELS,
   RESOLUTION_LABELS,
@@ -71,7 +72,7 @@ export function ReturnsQueue() {
     try {
       const res = await api.syncShopify();
       setToast({
-        message: `Synced ${res.synced_orders} Shopify orders and ${res.synced_returns} returns.`,
+        message: `Synced ${plural(res.synced_orders, "Shopify order", "Shopify orders")} and ${plural(res.synced_returns, "return", "returns")}.`,
         tone: "success",
       });
       await load();
@@ -156,7 +157,7 @@ export function ReturnsQueue() {
             <div className="mt-1.5 flex items-baseline justify-between">
               <span className="tnum text-lg font-semibold text-success">{retentionPct}%</span>
               <span className="tnum text-xs text-muted">
-                {fmtMoney(summary?.retained_value_cents ?? 0)}
+                {fmtMoney(summary?.retained_value_cents ?? 0, summary?.currency)}
               </span>
             </div>
           </div>
@@ -165,10 +166,10 @@ export function ReturnsQueue() {
             <div className="stat-label">Refund outflow</div>
             <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2">
               <span className="tnum text-lg font-semibold text-foreground">
-                {fmtMoney(summary?.refunded_value_cents ?? 0)}
+                {fmtMoney(summary?.refunded_value_cents ?? 0, summary?.currency)}
               </span>
               <span className="tnum text-xs text-muted">
-                Labels {fmtMoney(summary?.label_spend_cents ?? 0)}
+                Labels {fmtMoney(summary?.label_spend_cents ?? 0, summary?.currency)}
               </span>
             </div>
           </div>
