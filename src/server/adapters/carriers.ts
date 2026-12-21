@@ -72,7 +72,7 @@ async function callEasyPost<T>(
   body: Record<string, unknown>,
 ): Promise<T> {
   if (await hasConnection(env, "easypost")) {
-    // Signed by Clawnify, so the key never reaches the app. Throws on a
+    // Clawnify signs the call with the connection's current key. Throws on a
     // provider status of 400 or more, with EasyPost's answer in the message.
     return (await connect("easypost", env).rawRequest({ method: "POST", endpoint, body })) as T;
   }

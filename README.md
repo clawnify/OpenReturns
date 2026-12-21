@@ -49,7 +49,7 @@ Open the merchant dashboard at `http://localhost:5173` and the public shopper po
 
 ## Configuration
 
-On Clawnify, connect the integrations in your workspace: the store's and carriers' keys stay with Clawnify and never reach the app. The only environment variable there is `SHOPIFY_WEBHOOK_SECRET`. To run the app on its own, copy `.dev.vars.example` to `.dev.vars` and set the variables instead.
+On Clawnify, connect the integrations in your workspace: the app calls Shopify, EasyPost and Shippo through them, signed with each connection's current credentials. The only environment variable there is `SHOPIFY_WEBHOOK_SECRET`. To run the app on its own, copy `.dev.vars.example` to `.dev.vars` and set the variables instead.
 
 | On Clawnify | Running on its own | Purpose |
 | --- | --- | --- |
