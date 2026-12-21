@@ -42,30 +42,41 @@ export async function getCarrierConnectionStatus(env: CarrierEnv): Promise<{
   return { easypost, shippo };
 }
 
+/**
+ * Whether the workspace has a connection for `service`. A broker that can't be
+ * read throws rather than counting as "no connection", so a call never falls
+ * through to a leftover env key while a connection exists.
+ */
+async function hasConnection(env: CarrierEnv, service: "easypost" | "shippo"): Promise<boolean> {
+  if (!env.CREDENTIALS || !env.CLAWNIFY_ORG_ID) return false;
+  return (await env.CREDENTIALS.listConnected(env.CLAWNIFY_ORG_ID)).includes(service);
+}
+
+/** On Clawnify a carrier comes only through its integration; the env key is
+ *  for running the app outside Clawnify. */
+function notConnected(env: CarrierEnv, label: string, envName: string): Error {
+  return new Error(
+    env.CREDENTIALS
+      ? `${label} is not connected. Connect ${label} in Settings → Integrations.`
+      : `${label} is not connected. Set ${envName}.`,
+  );
+}
+
+/**
+ * The workspace's connection when there is one, and its answer is final,
+ * errors included. The env key serves only an install with no connection.
+ */
 async function callEasyPost<T>(
   env: CarrierEnv,
   endpoint: string,
   body: Record<string, unknown>,
 ): Promise<T> {
-  if (env.CREDENTIALS && env.CLAWNIFY_ORG_ID) {
-    try {
-      const list = await env.CREDENTIALS.listConnected(env.CLAWNIFY_ORG_ID);
-      if (list.includes("easypost")) {
-        const client = connect("easypost", env);
-        const res = await client.request({ method: "POST", endpoint, body });
-        if (res.status >= 400) {
-          const errObj = res.data as { error?: { message?: string } } | null;
-          throw new Error(errObj?.error?.message || `EasyPost HTTP ${res.status}`);
-        }
-        return res.data as T;
-      }
-    } catch (err) {
-      if (!env.EASYPOST_API_KEY) throw err;
-    }
+  if (await hasConnection(env, "easypost")) {
+    // Clawnify signs the call with the connection's current key. Throws on a
+    // provider status of 400 or more, with EasyPost's answer in the message.
+    return (await connect("easypost", env).rawRequest({ method: "POST", endpoint, body })) as T;
   }
-  if (!env.EASYPOST_API_KEY) {
-    throw new Error("EasyPost is not connected. Connect easypost in Integrations or set EASYPOST_API_KEY.");
-  }
+  if (!env.EASYPOST_API_KEY) throw notConnected(env, "EasyPost", "EASYPOST_API_KEY");
   const auth = btoa(`${env.EASYPOST_API_KEY}:`);
   const res = await fetch(`https://api.easypost.com${endpoint}`, {
     method: "POST",
@@ -88,25 +99,10 @@ async function callShippo<T>(
   endpoint: string,
   body: Record<string, unknown>,
 ): Promise<T> {
-  if (env.CREDENTIALS && env.CLAWNIFY_ORG_ID) {
-    try {
-      const list = await env.CREDENTIALS.listConnected(env.CLAWNIFY_ORG_ID);
-      if (list.includes("shippo")) {
-        const client = connect("shippo", env);
-        const res = await client.request({ method: "POST", endpoint, body });
-        if (res.status >= 400) {
-          const errObj = res.data as { detail?: string } | null;
-          throw new Error(errObj?.detail || `Shippo HTTP ${res.status}`);
-        }
-        return res.data as T;
-      }
-    } catch (err) {
-      if (!env.SHIPPO_API_KEY) throw err;
-    }
+  if (await hasConnection(env, "shippo")) {
+    return (await connect("shippo", env).rawRequest({ method: "POST", endpoint, body })) as T;
   }
-  if (!env.SHIPPO_API_KEY) {
-    throw new Error("Shippo is not connected. Connect shippo in Integrations or set SHIPPO_API_KEY.");
-  }
+  if (!env.SHIPPO_API_KEY) throw notConnected(env, "Shippo", "SHIPPO_API_KEY");
   const res = await fetch(`https://api.goshippo.com${endpoint}`, {
     method: "POST",
     headers: {

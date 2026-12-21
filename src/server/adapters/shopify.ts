@@ -18,6 +18,17 @@ export class ShopifyError extends Error {
   }
 }
 
+/**
+ * What to tell the user when no Shopify credential is there. On Clawnify the
+ * store comes only through the workspace's Shopify integration; the env pair
+ * is for running the app outside Clawnify.
+ */
+export function shopifyNotConnectedMessage(env: ShopifyEnv): string {
+  return env.CREDENTIALS
+    ? "Shopify is not connected. Connect Shopify in Settings → Integrations."
+    : "Shopify is not connected. Set SHOPIFY_SHOP_DOMAIN and SHOPIFY_ADMIN_TOKEN.";
+}
+
 export async function isShopifyConnected(env: ShopifyEnv): Promise<boolean> {
   if (env.SHOPIFY_SHOP_DOMAIN && env.SHOPIFY_ADMIN_TOKEN) return true;
   if (env.CREDENTIALS && env.CLAWNIFY_ORG_ID) {
@@ -46,10 +57,11 @@ export function fatalErrors(errors: Array<{ message: string }> | undefined): Arr
 
 /**
  * Call Shopify's GraphQL Admin API.
- * Prefers the workspace's Shopify connection when there is one: Clawnify signs
- * the request and the store's token never reaches the app. Falls back to
- * `SHOPIFY_SHOP_DOMAIN` + `SHOPIFY_ADMIN_TOKEN` for standalone/self-hosted
- * installs.
+ * Uses the workspace's Shopify connection when there is one: Clawnify signs
+ * the request and the store's token never reaches the app. Its answer is
+ * final, errors included, so a failed call is never retried against another
+ * store. `SHOPIFY_SHOP_DOMAIN` + `SHOPIFY_ADMIN_TOKEN` serve only an install
+ * with no connection (outside Clawnify).
  */
 async function gql<T = Record<string, unknown>>(
   env: ShopifyEnv,
@@ -59,9 +71,14 @@ async function gql<T = Record<string, unknown>>(
   let body: { data?: T; errors?: Array<{ message: string }> };
 
   if (env.CREDENTIALS && env.CLAWNIFY_ORG_ID) {
+    let connected: string[];
     try {
-      const connected = await env.CREDENTIALS.listConnected(env.CLAWNIFY_ORG_ID);
-      if (connected.includes("shopify")) {
+      connected = await env.CREDENTIALS.listConnected(env.CLAWNIFY_ORG_ID);
+    } catch (err) {
+      throw new ShopifyError(err instanceof Error ? err.message : "Could not read the Shopify connection");
+    }
+    if (connected.includes("shopify")) {
+      try {
         // rawRequest throws on an HTTP status of 400 or more.
         const res = await connect("shopify", env).rawRequest({
           method: "POST",
@@ -69,23 +86,18 @@ async function gql<T = Record<string, unknown>>(
           body: { query, variables },
         });
         body = (res ?? {}) as { data?: T; errors?: Array<{ message: string }> };
-        const failed = fatalErrors(body.errors);
-        if (failed.length) throw new ShopifyError(failed.map((e) => e.message).join("; "));
-        if (!body.data) throw new ShopifyError("Shopify returned no data");
-        return body.data;
-      }
-    } catch (err) {
-      if (err instanceof ShopifyError) throw err;
-      if (!env.SHOPIFY_SHOP_DOMAIN || !env.SHOPIFY_ADMIN_TOKEN) {
+      } catch (err) {
         throw new ShopifyError(err instanceof Error ? err.message : "Shopify proxy error");
       }
+      const failed = fatalErrors(body.errors);
+      if (failed.length) throw new ShopifyError(failed.map((e) => e.message).join("; "));
+      if (!body.data) throw new ShopifyError("Shopify returned no data");
+      return body.data;
     }
   }
 
   if (!env.SHOPIFY_SHOP_DOMAIN || !env.SHOPIFY_ADMIN_TOKEN) {
-    throw new ShopifyError(
-      "Shopify is not connected. Connect Shopify in Integrations or set SHOPIFY_SHOP_DOMAIN and SHOPIFY_ADMIN_TOKEN.",
-    );
+    throw new ShopifyError(shopifyNotConnectedMessage(env));
   }
 
   const domain = env.SHOPIFY_SHOP_DOMAIN.replace(/^https?:\/\//, "").replace(/\/+$/, "");
