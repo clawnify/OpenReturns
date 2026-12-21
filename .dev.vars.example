@@ -1,5 +1,5 @@
 # Copy to .dev.vars for local development outside Clawnify.
-# Inside Clawnify, connect shopify-api-key, easypost, or shippo from Integrations
+# Inside Clawnify, connect Shopify, EasyPost, or Shippo from Integrations
 # or add these values in Settings -> Environment Variables.
 
 MERCHANT_NAME=Northlight Supply

@@ -53,7 +53,7 @@ Copy `.dev.vars.example` to `.dev.vars` for standalone local runs, or connect in
 
 | Integration / variable | Purpose |
 | --- | --- |
-| `shopify-api-key` (or `SHOPIFY_SHOP_DOMAIN` + `SHOPIFY_ADMIN_TOKEN`) | Shopify GraphQL Admin API order lookup and return lifecycle sync |
+| `shopify` (or `SHOPIFY_SHOP_DOMAIN` + `SHOPIFY_ADMIN_TOKEN`) | Shopify GraphQL Admin API order lookup and return lifecycle sync |
 | `easypost` (or `EASYPOST_API_KEY`) | Carrier return rate shopping and prepaid label purchase |
 | `shippo` (or `SHIPPO_API_KEY`) | Scan-based prepaid return labels |
 | `SHOPIFY_WEBHOOK_SECRET` | Optional HMAC verification for `POST /api/webhooks/shopify` |

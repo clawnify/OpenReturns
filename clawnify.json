@@ -24,7 +24,7 @@
     "database": true,
     "storage": true,
     "credentials": [
-      "shopify-api-key",
+      "shopify",
       "easypost",
       "shippo"
     ]
