@@ -390,20 +390,29 @@ describe("OpenReturns API integration", () => {
       return el;
     };
 
-    for (const [rma, label, text, asksEmail] of [
-      ["#1045-R1", "Under review", "checking the details", false],
-      ["#1049-R1", "Approved", "Enter your email below", true],
-      ["#1042-R1", "On its way", "on its way back to us", true],
-      ["#1053-R1", "Received", "finishing our checks", false],
-      ["#1051-R1", "Complete", "Your return is complete.", false],
-      ["#1055-R1", "Complete", "yours to keep", false],
+    for (const [rma, label, text, asksEmail, gets] of [
+      ["#1045-R1", "Under review", "checking the details", false, "Estimated refund"],
+      ["#1049-R1", "Approved", "Your label is not ready yet", false, "A replacement"],
+      ["#1042-R1", "Label ready", "Enter the email used at checkout", true, "A replacement"],
+      ["#1053-R1", "Received", "finishing our checks", false, "Estimated refund"],
+      ["#1051-R1", "Complete", "Your return is complete.", false, ">Store credit<"],
+      ["#1055-R1", "Complete", "yours to keep", false, ">Refund or credit<"],
     ] as const) {
       const el = await open(rma);
       expect(el("confirm-badge").textContent, rma).toBe(label);
       expect(el("confirm-banner").textContent, rma).toContain(text);
       expect(!el("verify-form").hidden(), rma).toBe(asksEmail);
       expect(el("confirm-meta").innerHTML, rma).not.toContain("Tracking");
+      expect(el("confirm-meta").innerHTML, rma).toContain(gets);
     }
+
+    // The shop issues a label: the shopper has not sent anything yet, so the page never says it is moving.
+    const issued = await app.request("/api/returns/ret-03/label", {
+      method: "POST", headers: { ...HUMAN_HEADERS, "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: "manual", carrier: "DHL", tracking_number: "JJD1", label_url: "https://labels.example/1.pdf" }),
+    }, env);
+    expect(issued.status).toBe(200);
+    expect((await open("#1049-R1"))("confirm-badge").textContent).toBe("Label ready");
 
     // A person declines the held return: neither their note nor the earlier fraud notes go public.
     const declined = await app.request("/api/returns/ret-01/decline", {
@@ -424,6 +433,7 @@ describe("OpenReturns API integration", () => {
     expect(el("error-box").textContent).toBe("That email does not match this return.");
     await show("maya.lin@example.com");
     expect(el("confirm-meta").innerHTML).toContain("9400111899223847102931");
+    expect(el("confirm-banner").textContent).toContain("If you have not sent your parcel yet, use the details below.");
     expect(el("verify-form").hidden()).toBe(true);
     expect(el("error-box").textContent).toBe("");
   });

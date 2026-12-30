@@ -267,9 +267,14 @@ export const PORTAL_SCRIPT = `
 
     // What a shopper reads for each status. The status API leaves the label and
     // tracking out (verified: false) until it is asked with the order's email.
+    // "in_transit" means the label was issued: no carrier tells the app when the
+    // parcel is handed over, so the text never says it is moving.
     function statusView(ret) {
       const keep = ret.resolution === "keep_item";
-      const askEmail = ret.verified === false && !keep && (ret.status === "approved" || ret.status === "in_transit");
+      const askEmail = ret.verified === false && ret.label_issued && !keep && (ret.status === "approved" || ret.status === "in_transit");
+      const labelText = askEmail
+        ? "Your return label is ready. Enter the email used at checkout to see your label and tracking number."
+        : "Your return label is ready. If you have not sent your parcel yet, use the details below. This page changes when we receive it.";
       const view = (tone, label, text) => ({ tone, label, text, askEmail });
       switch (ret.status) {
         case "declined":
@@ -282,16 +287,24 @@ export const PORTAL_SCRIPT = `
         case "inspected":
           return view("success", "Received", "We received your parcel and are finishing our checks.");
         case "in_transit":
-          return view("success", "On its way", "Your parcel is on its way back to us.");
+          return view("success", "Label ready", labelText);
         case "approved":
           if (keep) return view("success", "Keep item approved", "No return shipment needed. You may keep the item while we finalize your credit or refund.");
-          if (askEmail) return view("success", "Approved", "Your return is approved. Enter your email below to see your label and tracking.");
-          return view("success", "Approved", ret.label_url || ret.tracking_number
-            ? "Your return is approved. Use the label or tracking details below to send your parcel back."
+          return view("success", "Approved", ret.label_issued
+            ? labelText
             : "Your return is approved. Your label is not ready yet. Check this page again with your RMA number.");
         default:
           return view("warning", "Under review", "We received your request and our support team is checking the details.");
       }
+    }
+
+    // What the shopper gets, or null when that is nothing.
+    function outcome(ret) {
+      if (ret.status === "declined" || ret.status === "canceled") return null;
+      if (ret.resolution === "exchange") return ["You receive", "A replacement"];
+      const kind = ret.resolution === "refund" ? "refund" : ret.resolution === "store_credit" ? "store credit" : "refund or credit";
+      const label = ret.status === "resolved" ? kind.charAt(0).toUpperCase() + kind.slice(1) : "Estimated " + kind;
+      return [label, fmt(ret.net_payout_cents, ret.currency)];
     }
 
     function renderConfirmation(ret) {
@@ -307,9 +320,10 @@ export const PORTAL_SCRIPT = `
       $("verify-form").classList.toggle("hidden", !view.askEmail);
 
       const tile = (k, v) => '<div class="meta-tile"><div class="k">' + k + '</div><div class="v tnum">' + escHtml(v) + '</div></div>';
+      const gets = outcome(ret);
       $("confirm-meta").innerHTML =
         tile("RMA reference", ret.rma_number) +
-        tile("Estimated payout / credit", fmt(ret.net_payout_cents, ret.currency)) +
+        (gets ? tile(gets[0], gets[1]) : "") +
         (ret.tracking_number ? tile("Tracking", ret.tracking_number) : "");
 
       if (ret.label_url) {
