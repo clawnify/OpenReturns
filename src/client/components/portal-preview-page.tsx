@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Copy, ExternalLink, RefreshCw, Save } from "lucide-react";
-import { api, type PolicyConfig } from "../api";
+import { api, fmtMoney, type OrderRecord, type PolicyConfig } from "../api";
 import { Toast } from "./ui";
 
 export function PortalPreviewPage() {
   const [policy, setPolicy] = useState<PolicyConfig | null>(null);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [saving, setSaving] = useState(false);
   const [iframeKey, setIframeKey] = useState(0);
   const [toast, setToast] = useState<{ message: string; tone: "info" | "error" | "success" } | null>(null);
@@ -14,6 +15,7 @@ export function PortalPreviewPage() {
       .getPolicy()
       .then(setPolicy)
       .catch((err) => setToast({ message: err instanceof Error ? err.message : "Could not load portal config.", tone: "error" }));
+    api.listOrders().then((res) => setOrders(res.items.slice(0, 2))).catch(() => null);
   }, []);
 
   async function handleSave() {
@@ -113,20 +115,22 @@ export function PortalPreviewPage() {
             </button>
           </div>
 
-          <div className="sunken-panel p-4 space-y-2 text-xs">
-            <div className="stat-label">Demo orders to try in portal</div>
-            <p className="text-muted">Use these seeded orders in the live preview to walk through the shopper flow:</p>
-            <div className="space-y-1.5 pt-1">
-              <div className="edge-card px-3 py-2">
-                <div className="tnum font-semibold text-foreground">#1058 · US Order ($184.00)</div>
-                <div className="text-muted">claire.bennett@example.com</div>
-              </div>
-              <div className="edge-card px-3 py-2">
-                <div className="tnum font-semibold text-foreground">#1061 · EU Order (EUR 135.00)</div>
-                <div className="text-muted">lukas.weber@example.de</div>
+          {orders.length > 0 ? (
+            <div className="sunken-panel p-4 space-y-2 text-xs">
+              <div className="stat-label">Orders to try in the portal</div>
+              <p className="text-muted">Enter one of these in the live preview to walk through the shopper flow:</p>
+              <div className="space-y-1.5 pt-1">
+                {orders.map((o) => (
+                  <div key={o.id} className="edge-card px-3 py-2">
+                    <div className="tnum font-semibold text-foreground">
+                      {o.order_number} ({fmtMoney(o.subtotal_cents, o.currency)})
+                    </div>
+                    <div className="truncate text-muted">{o.customer_email}</div>
+                  </div>
+                ))}
               </div>
             </div>
-          </div>
+          ) : null}
         </aside>
 
         <section className="edge-card flex flex-col overflow-hidden">
