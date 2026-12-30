@@ -165,7 +165,6 @@ describe("OpenReturns API integration", () => {
     );
     expect(submitRes.status).toBe(200);
     const created = (await submitRes.json()) as {
-      id: string;
       rma_number: string;
       status: string;
       shipping_fee_cents: number;
@@ -173,6 +172,8 @@ describe("OpenReturns API integration", () => {
       net_payout_cents: number;
     };
     expect(created.rma_number).toMatch(/^#1058-R/);
+    // The shopper gets the outcome, not the team's record of it.
+    for (const field of ["fraud_flag", "fraud_reason", "inspection_notes", "policy_reasons_json"]) expect(created).not.toHaveProperty(field);
     expect(created.status).toBe("approved");
     expect(created.shipping_fee_cents).toBe(0);
     expect(created.bonus_credit_cents).toBe(Math.round(firstItem.unit_price_cents * 0.1));
@@ -184,6 +185,10 @@ describe("OpenReturns API integration", () => {
     const anonData = (await anonStatus.json()) as { tracking_number: string; status: string };
     expect(anonData.status).toBe("in_transit");
     expect(anonData.tracking_number).toBe("");
+
+    // The team's own notes on a held return stay out of the public answer.
+    const held = await (await app.request("/api/portal/status/%231053-R1", {}, env)).json();
+    expect(held).toMatchObject({ status: "inspected", verified: false, policy_reasons: [] });
 
     const verifiedStatus = await app.request(
       "/api/portal/status/%231042-R1?email=maya.lin@example.com",
@@ -326,8 +331,10 @@ describe("OpenReturns API integration", () => {
     const analyticsRes = await app.request("/api/analytics", { headers: HUMAN_HEADERS }, env);
     expect(analyticsRes.status).toBe(200);
     const analytics = (await analyticsRes.json()) as {
-      summary: { total_returns: number; retention_rate: number };
+      summary: { total_returns: number; retention_rate: number; refunded_value_cents: number };
     };
+    // Only the kept mug was paid back. The held and the unapproved refund were not.
+    expect(analytics.summary.refunded_value_cents).toBe(2800);
     expect(analytics.summary.total_returns).toBeGreaterThanOrEqual(6);
     expect(analytics.summary.retention_rate).toBeGreaterThan(0);
 
@@ -356,5 +363,83 @@ describe("OpenReturns API integration", () => {
     ]);
     const data = html.match(/id="portal-data">([\s\S]*?)<\/script>/)?.[1] ?? "";
     expect(JSON.parse(data).initialRma).toBe(rma);
+  });
+
+  it("tells a shopper where the return stands, and shows the label once the email matches", async () => {
+    const env = { DB: createTestD1(), CLAWNIFY_ORG_ID: "org_demo" };
+    const code = await (await app.request("/portal/app.js", {}, env)).text();
+    // The portal's own code on a stand-in page: each id is an element that keeps what is set on it.
+    const open = async (rma: string) => {
+      const els = new Map<string, Record<string, any>>();
+      const el = (id: string) => {
+        if (!els.has(id)) {
+          const classes = new Set<string>();
+          els.set(id, {
+            value: "", textContent: "", innerHTML: "", on: {} as Record<string, (e: unknown) => void>,
+            classList: { add: (c: string) => classes.add(c), remove: (...c: string[]) => c.forEach((x) => classes.delete(x)), toggle: (c: string, on: boolean) => void (on ? classes.add(c) : classes.delete(c)) },
+            hidden: () => classes.has("hidden"),
+            addEventListener(type: string, fn: (e: unknown) => void) { this.on[type] = fn; },
+          });
+        }
+        return els.get(id)!;
+      };
+      el("portal-data").textContent = JSON.stringify({ policy: { currency: "USD" }, initialRma: rma });
+      const fetchPage = async (path: string) => app.request(path, {}, env);
+      new Function("document", "fetch", code)({ getElementById: el, querySelector: () => el("pill"), querySelectorAll: () => [] }, fetchPage);
+      await new Promise((r) => setTimeout(r, 20));
+      return el;
+    };
+
+    for (const [rma, label, text, asksEmail, gets] of [
+      ["#1045-R1", "Under review", "checking the details", false, "Estimated refund"],
+      ["#1049-R1", "Approved", "Your label is not ready yet", false, "A replacement"],
+      ["#1042-R1", "Approved", "has a tracking number. Enter the email used at checkout", true, "A replacement"],
+      ["#1053-R1", "Received", "finishing our checks", false, "Estimated refund"],
+      ["#1051-R1", "Complete", "Your return is complete.", false, ">Store credit<"],
+      ["#1055-R1", "Complete", "yours to keep", false, ">Refund or credit<"],
+    ] as const) {
+      const el = await open(rma);
+      expect(el("confirm-badge").textContent, rma).toBe(label);
+      expect(el("confirm-banner").textContent, rma).toContain(text);
+      expect(!el("verify-form").hidden(), rma).toBe(asksEmail);
+      expect(el("confirm-meta").innerHTML, rma).not.toContain("Tracking");
+      expect(el("confirm-meta").innerHTML, rma).toContain(gets);
+    }
+
+    // The shop issues a label: the shopper has not sent anything yet, so the page never says it is moving.
+    const issued = await app.request("/api/returns/ret-03/label", {
+      method: "POST", headers: { ...HUMAN_HEADERS, "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: "manual", carrier: "DHL", tracking_number: "JJD1", label_url: "https://labels.example/1.pdf" }),
+    }, env);
+    expect(issued.status).toBe(200);
+    expect((await open("#1049-R1"))("confirm-badge").textContent).toBe("Label ready");
+    // The same for a kept item the shop asks back after all: the email box comes with the text about it.
+    await env.DB.prepare("update returns set status = 'in_transit', resolution = 'keep_item' where id = 'ret-03'").run();
+    const kept = await open("#1049-R1");
+    expect(kept("confirm-banner").textContent).toContain("Enter the email used at checkout");
+    expect(kept("verify-form").hidden()).toBe(false);
+
+    // A person declines the held return: neither their note nor the earlier fraud notes go public.
+    const declined = await app.request("/api/returns/ret-01/decline", {
+      method: "POST", headers: { ...HUMAN_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ reason: "OTHER", note: "Switched the hoodie" }),
+    }, env);
+    expect(declined.status).toBe(200);
+    expect(await (await app.request("/api/portal/status/%231053-R1?email=jvance.returns@example.com", {}, env)).json())
+      .toMatchObject({ status: "declined", verified: true, policy_reasons: [] });
+    expect((await open("#1053-R1"))("confirm-banner").textContent).toBe("This request does not meet the return policy.");
+
+    const el = await open("#1042-R1");
+    const show = async (email: string) => {
+      el("verify-email").value = email;
+      el("verify-form").on.submit({ preventDefault() {} });
+      await new Promise((r) => setTimeout(r, 20));
+    };
+    await show("someone@example.com");
+    expect(el("error-box").textContent).toBe("That email does not match this return.");
+    await show("maya.lin@example.com");
+    expect(el("confirm-meta").innerHTML).toContain("9400111899223847102931");
+    expect(el("confirm-banner").textContent).toBe("Your return is approved and has a tracking number. This page changes when we receive your parcel.");
+    expect(el("verify-form").hidden()).toBe(true);
+    expect(el("error-box").textContent).toBe("");
   });
 });

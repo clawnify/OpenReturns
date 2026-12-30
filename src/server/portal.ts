@@ -369,6 +369,14 @@ export function renderShopperPortalHtml(policy: PolicyConfig, initialRma?: strin
       <div id="confirm-banner" class="alert alert-success"></div>
       <div class="meta-grid" id="confirm-meta"></div>
 
+      <form id="verify-form" class="hidden" style="margin-top: 16px;">
+        <label for="verify-email">Email used at checkout</label>
+        <div class="row">
+          <input id="verify-email" type="email" required autocomplete="email" style="margin-bottom:0;" />
+          <button type="submit" class="btn btn-secondary">Show</button>
+        </div>
+      </form>
+
       <div id="label-box" class="hidden" style="margin-top: 12px;">
         <a id="label-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Download return label</a>
       </div>
