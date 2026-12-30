@@ -12,7 +12,7 @@ insert or replace into settings (
   10, 700, 0,
   15000, 3000, 3,
   'Start a return or exchange',
-  'Enter your order number and email address. Exchanges and store credit ship back free with +10% bonus credit.',
+  'Enter your order number and email address. Exchanges and store credit ship back free with +10% bonus credit. In this demo, try #1061 with lukas.weber@example.de.',
   'Northlight Returns Desk', '410 Industrial Way, Suite B', 'Austin', 'TX', '78704', 'US',
   'easypost', 'https://northlight.example/policies/returns'
 );
@@ -90,7 +90,7 @@ insert or replace into returns (
   'ret-01', '#1053-R1', 'gid://shopify/Return/7001', 'ord-1053', '#1053', 'portal', 'inspected', 'refund', 'wrong_item',
   'Jordan Vance', 'jvance.returns@example.com', 'Received the wrong hoodie in the box.', 'USD',
   9800, 0, 0, 0, 9800,
-  'hold_for_review', '["Warehouse inspection flagged wrong item / return switch fraud."]',
+  'hold_for_review', '["Photo proof is required for \"wrong_item\" before approving.","Warehouse inspection flagged wrong item / return switch fraud."]',
   1, 1, 'Returned parcel contained an unbranded used polyester hoodie instead of NL-HOOD-L (neck label missing). Ready for OpenDisputes evidence packet if disputed.',
   'UPS', 'Ground Return', '1Z999AA10123456784', 'https://www.ups.com/track?tracknum=1Z999AA10123456784', '', 940,
   'wrong_item_fraud', 'quarantine', 'Box weighed 1.1 lb vs 2.4 lb outbound manifest. Held from refund.', 1, null, 'jvance.returns@example.com', datetime('now', '-3 days')
