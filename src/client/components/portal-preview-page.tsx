@@ -112,21 +112,6 @@ export function PortalPreviewPage() {
               <span>{saving ? "Saving..." : "Save & refresh preview"}</span>
             </button>
           </div>
-
-          <div className="sunken-panel p-4 space-y-2 text-xs">
-            <div className="stat-label">Demo orders to try in portal</div>
-            <p className="text-muted">Use these seeded orders in the live preview to walk through the shopper flow:</p>
-            <div className="space-y-1.5 pt-1">
-              <div className="edge-card px-3 py-2">
-                <div className="tnum font-semibold text-foreground">#1058 · US Order ($184.00)</div>
-                <div className="text-muted">claire.bennett@example.com</div>
-              </div>
-              <div className="edge-card px-3 py-2">
-                <div className="tnum font-semibold text-foreground">#1061 · EU Order (EUR 135.00)</div>
-                <div className="text-muted">lukas.weber@example.de</div>
-              </div>
-            </div>
-          </div>
         </aside>
 
         <section className="edge-card flex flex-col overflow-hidden">

@@ -347,7 +347,7 @@ export function renderShopperPortalHtml(policy: PolicyConfig, initialRma?: strin
 
       <div id="exchange-variant-wrap" style="margin-top: 12px;">
         <label for="exchange-variant">Preferred replacement size or variant</label>
-        <input id="exchange-variant" type="text" placeholder="e.g. Size M / Charcoal" />
+        <input id="exchange-variant" type="text" placeholder="e.g. Size M" />
       </div>
 
       <div class="between" style="margin-top: 16px;">

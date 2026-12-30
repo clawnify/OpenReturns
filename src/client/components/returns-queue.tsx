@@ -334,11 +334,13 @@ export function ReturnsQueue() {
         </section>
       </div>
 
-      <CreateReturnModal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        onCreated={(id) => navigate(`/returns/${id}`)}
-      />
+      {createOpen ? (
+        <CreateReturnModal
+          open
+          onClose={() => setCreateOpen(false)}
+          onCreated={(id) => navigate(`/returns/${id}`)}
+        />
+      ) : null}
 
       {toast ? <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
     </div>

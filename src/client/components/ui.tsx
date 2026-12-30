@@ -151,13 +151,13 @@ export function CreateReturnModal({
 }) {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [selectedOrderId, setSelectedOrderId] = useState("");
-  const [orderNumber, setOrderNumber] = useState("#1058");
-  const [customerName, setCustomerName] = useState("Claire Bennett");
-  const [customerEmail, setCustomerEmail] = useState("claire.bennett@example.com");
+  const [orderNumber, setOrderNumber] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [currency, setCurrency] = useState("USD");
-  const [itemTitle, setItemTitle] = useState("Heavyweight Oxford Shirt");
-  const [itemSku, setItemSku] = useState("NL-SHIRT-M-WHT");
-  const [itemPrice, setItemPrice] = useState("96.00");
+  const [itemTitle, setItemTitle] = useState("");
+  const [itemSku, setItemSku] = useState("");
+  const [itemPrice, setItemPrice] = useState("");
   const [reason, setReason] = useState<ReturnReason>("too_small");
   const [resolution, setResolution] = useState<ReturnResolution>("exchange");
   const [daysSinceDelivery, setDaysSinceDelivery] = useState("5");
@@ -190,7 +190,7 @@ export function CreateReturnModal({
 
   async function handleSubmit() {
     setError("");
-    const cents = Math.round(Number.parseFloat(itemPrice || "0") * 100);
+    const cents = Math.round(Number.parseFloat(itemPrice) * 100);
     if (!orderNumber.trim() || !customerEmail.trim() || !itemTitle.trim() || Number.isNaN(cents)) {
       setError("Enter an order number, valid customer email, item title, and price.");
       return;
