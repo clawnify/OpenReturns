@@ -393,7 +393,7 @@ describe("OpenReturns API integration", () => {
     for (const [rma, label, text, asksEmail, gets] of [
       ["#1045-R1", "Under review", "checking the details", false, "Estimated refund"],
       ["#1049-R1", "Approved", "Your label is not ready yet", false, "A replacement"],
-      ["#1042-R1", "Label ready", "Enter the email used at checkout", true, "A replacement"],
+      ["#1042-R1", "Approved", "has a tracking number. Enter the email used at checkout", true, "A replacement"],
       ["#1053-R1", "Received", "finishing our checks", false, "Estimated refund"],
       ["#1051-R1", "Complete", "Your return is complete.", false, ">Store credit<"],
       ["#1055-R1", "Complete", "yours to keep", false, ">Refund or credit<"],
@@ -438,7 +438,7 @@ describe("OpenReturns API integration", () => {
     expect(el("error-box").textContent).toBe("That email does not match this return.");
     await show("maya.lin@example.com");
     expect(el("confirm-meta").innerHTML).toContain("9400111899223847102931");
-    expect(el("confirm-banner").textContent).toContain("If you have not sent your parcel yet, use the details below.");
+    expect(el("confirm-banner").textContent).toBe("Your return is approved and has a tracking number. This page changes when we receive your parcel.");
     expect(el("verify-form").hidden()).toBe(true);
     expect(el("error-box").textContent).toBe("");
   });

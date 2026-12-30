@@ -267,14 +267,20 @@ export const PORTAL_SCRIPT = `
 
     // What a shopper reads for each status. The status API leaves the label and
     // tracking out (verified: false) until it is asked with the order's email.
-    // "in_transit" means the label was issued: no carrier tells the app when the
+    // "in_transit" means a label or number was issued: no carrier tells the app when the
     // parcel is handed over, so the text never says it is moving.
     function statusView(ret) {
       const keep = ret.resolution === "keep_item";
-      const askEmail = ret.verified === false && ret.label_issued && (ret.status === "approved" || ret.status === "in_transit");
-      const labelText = askEmail
-        ? "Your return label is ready. Enter the email used at checkout to see your label and tracking number."
-        : "Your return label is ready. If you have not sent your parcel yet, use the details below. This page changes when we receive it.";
+      // A label entered by hand can be a tracking number alone, with nothing to download.
+      const issued = ret.label_issued || ret.tracking_issued;
+      const askEmail = ret.verified === false && issued && (ret.status === "approved" || ret.status === "in_transit");
+      const issuedText = ret.label_issued
+        ? "Your return label is ready. " + (askEmail
+          ? "Enter the email used at checkout to see it."
+          : "If you have not sent your parcel yet, use the label below. This page changes when we receive it.")
+        : "Your return is approved and has a tracking number. " + (askEmail
+          ? "Enter the email used at checkout to see it."
+          : "This page changes when we receive your parcel.");
       const view = (tone, label, text) => ({ tone, label, text, askEmail });
       switch (ret.status) {
         case "declined":
@@ -288,7 +294,7 @@ export const PORTAL_SCRIPT = `
           return view("success", "Received", "We received your parcel and are finishing our checks.");
         case "in_transit":
         case "approved":
-          if (ret.label_issued) return view("success", "Label ready", labelText);
+          if (issued) return view("success", ret.label_issued ? "Label ready" : "Approved", issuedText);
           if (keep) return view("success", "Keep item approved", "No return shipment needed. You may keep the item while we finalize your credit or refund.");
           return view("success", "Approved", "Your return is approved. Your label is not ready yet. Check this page again with your RMA number.");
         default:
