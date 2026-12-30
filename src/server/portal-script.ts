@@ -322,6 +322,8 @@ export const PORTAL_SCRIPT = `
 
     $("start-another").addEventListener("click", () => {
       sessionToken = "";
+      statusRma = "";
+      $("verify-email").value = "";
       currentOrder = null;
       selectedItems = new Map();
       uploadedPhoto = null;

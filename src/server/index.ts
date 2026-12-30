@@ -250,6 +250,30 @@ function serializeReturn(row: ReturnRow) {
   };
 }
 
+/**
+ * What the shopper portal may show. The record also holds the team's side of a
+ * return (fraud flags, inspection results, why a person declined it), so the
+ * public routes answer with these fields only.
+ */
+function publicReturn(row: ReturnRow, verified: boolean) {
+  // A return the policy declined by itself has the rule it broke as its first reason.
+  const declinedByPolicy = row.status === "declined" && row.policy_verdict === "decline";
+  return {
+    rma_number: row.rma_number,
+    order_number: row.order_number,
+    status: row.status,
+    resolution: row.resolution,
+    currency: row.currency,
+    shipping_fee_cents: row.shipping_fee_cents,
+    bonus_credit_cents: row.bonus_credit_cents,
+    net_payout_cents: row.net_payout_cents,
+    verified,
+    tracking_number: verified ? row.tracking_number : "",
+    label_url: verified ? row.label_url : "",
+    policy_reasons: declinedByPolicy ? safeJsonParse<string[]>(row.policy_reasons_json, []).slice(0, 1) : [],
+  };
+}
+
 // ── Schemas ─────────────────────────────────────────────────────────
 
 const ErrorSchema = z.object({ error: z.string() }).openapi("Error");
@@ -269,6 +293,23 @@ const ReturnItemSchema = z
     tags_json: z.string(),
   })
   .openapi("ReturnItem");
+
+const PublicReturnSchema = z
+  .object({
+    rma_number: z.string(),
+    order_number: z.string(),
+    status: z.enum(RETURN_STATUSES),
+    resolution: z.enum(RETURN_RESOLUTIONS),
+    currency: z.string(),
+    shipping_fee_cents: z.number(),
+    bonus_credit_cents: z.number(),
+    net_payout_cents: z.number(),
+    verified: z.boolean(),
+    tracking_number: z.string(),
+    label_url: z.string(),
+    policy_reasons: z.array(z.string()),
+  })
+  .openapi("PublicReturn");
 
 const ReturnSummarySchema = z
   .object({
@@ -600,7 +641,7 @@ app.openapi(
       },
     },
     responses: {
-      200: { description: "Created return request", content: { "application/json": { schema: ReturnSummarySchema } } },
+      200: { description: "Created return request", content: { "application/json": { schema: PublicReturnSchema } } },
       400: { description: "Invalid request", content: { "application/json": { schema: ErrorSchema } } },
       401: { description: "Invalid session", content: { "application/json": { schema: ErrorSchema } } },
     },
@@ -703,7 +744,7 @@ app.openapi(
 
     await run("delete from portal_sessions where token = ?", [sess.token]);
     const created = await get<ReturnRow>("select * from returns where id = ?", [id]);
-    return c.json(serializeReturn(created!), 200);
+    return c.json(publicReturn(created!, true), 200);
   },
 );
 
@@ -721,18 +762,7 @@ app.openapi(
         description: "Public RMA status (no PII unless email matches)",
         content: {
           "application/json": {
-            schema: z.object({
-              rma_number: z.string(),
-              order_number: z.string(),
-              status: z.enum(RETURN_STATUSES),
-              resolution: z.enum(RETURN_RESOLUTIONS),
-              currency: z.string(),
-              net_payout_cents: z.number(),
-              verified: z.boolean(),
-              tracking_number: z.string(),
-              label_url: z.string(),
-              policy_reasons: z.array(z.string()),
-            }),
+            schema: PublicReturnSchema,
           },
         },
       },
@@ -748,22 +778,7 @@ app.openapi(
     );
     if (!row) return c.json({ error: "Return not found." }, 404);
     const verified = Boolean(email && email === row.customer_email.toLowerCase());
-    return c.json(
-      {
-        rma_number: row.rma_number,
-        order_number: row.order_number,
-        status: row.status,
-        resolution: row.resolution,
-        currency: row.currency,
-        net_payout_cents: row.net_payout_cents,
-        verified,
-        tracking_number: verified ? row.tracking_number : "",
-        label_url: verified ? row.label_url : "",
-        // The rest are the team's own notes (fraud flags, inspection results).
-        policy_reasons: row.status === "declined" ? safeJsonParse<string[]>(row.policy_reasons_json, []) : [],
-      },
-      200,
-    );
+    return c.json(publicReturn(row, verified), 200);
   },
 );
 
@@ -1796,7 +1811,9 @@ app.openapi(
   }),
   async (c) => {
     // Refunded is money that went out: completed refunds, and kept items paid back
-    // in cash (a bonus marks the ones paid in store credit).
+    // in cash. The record does not say how a kept item was paid, so its bonus does:
+    // only store credit earns one. Ceiling: with the bonus set to 0%, kept items paid
+    // in credit count here too; store the shopper's choice if shops turn it off.
     const [totals, byReason, byResolution, topSkus, topCurrency, policy] = await Promise.all([
       get<{
         total_returns: number;

@@ -165,7 +165,6 @@ describe("OpenReturns API integration", () => {
     );
     expect(submitRes.status).toBe(200);
     const created = (await submitRes.json()) as {
-      id: string;
       rma_number: string;
       status: string;
       shipping_fee_cents: number;
@@ -173,6 +172,8 @@ describe("OpenReturns API integration", () => {
       net_payout_cents: number;
     };
     expect(created.rma_number).toMatch(/^#1058-R/);
+    // The shopper gets the outcome, not the team's record of it.
+    for (const field of ["fraud_flag", "fraud_reason", "inspection_notes", "policy_reasons_json"]) expect(created).not.toHaveProperty(field);
     expect(created.status).toBe("approved");
     expect(created.shipping_fee_cents).toBe(0);
     expect(created.bonus_credit_cents).toBe(Math.round(firstItem.unit_price_cents * 0.1));
@@ -403,6 +404,15 @@ describe("OpenReturns API integration", () => {
       expect(!el("verify-form").hidden(), rma).toBe(asksEmail);
       expect(el("confirm-meta").innerHTML, rma).not.toContain("Tracking");
     }
+
+    // A person declines the held return: neither their note nor the earlier fraud notes go public.
+    const declined = await app.request("/api/returns/ret-01/decline", {
+      method: "POST", headers: { ...HUMAN_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ reason: "OTHER", note: "Switched the hoodie" }),
+    }, env);
+    expect(declined.status).toBe(200);
+    expect(await (await app.request("/api/portal/status/%231053-R1?email=jvance.returns@example.com", {}, env)).json())
+      .toMatchObject({ status: "declined", verified: true, policy_reasons: [] });
+    expect((await open("#1053-R1"))("confirm-banner").textContent).toBe("This request does not meet the return policy.");
 
     const el = await open("#1042-R1");
     const show = async (email: string) => {
