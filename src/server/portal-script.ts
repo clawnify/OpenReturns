@@ -271,7 +271,7 @@ export const PORTAL_SCRIPT = `
     // parcel is handed over, so the text never says it is moving.
     function statusView(ret) {
       const keep = ret.resolution === "keep_item";
-      const askEmail = ret.verified === false && ret.label_issued && !keep && (ret.status === "approved" || ret.status === "in_transit");
+      const askEmail = ret.verified === false && ret.label_issued && (ret.status === "approved" || ret.status === "in_transit");
       const labelText = askEmail
         ? "Your return label is ready. Enter the email used at checkout to see your label and tracking number."
         : "Your return label is ready. If you have not sent your parcel yet, use the details below. This page changes when we receive it.";
@@ -287,12 +287,10 @@ export const PORTAL_SCRIPT = `
         case "inspected":
           return view("success", "Received", "We received your parcel and are finishing our checks.");
         case "in_transit":
-          return view("success", "Label ready", labelText);
         case "approved":
+          if (ret.label_issued) return view("success", "Label ready", labelText);
           if (keep) return view("success", "Keep item approved", "No return shipment needed. You may keep the item while we finalize your credit or refund.");
-          return view("success", "Approved", ret.label_issued
-            ? labelText
-            : "Your return is approved. Your label is not ready yet. Check this page again with your RMA number.");
+          return view("success", "Approved", "Your return is approved. Your label is not ready yet. Check this page again with your RMA number.");
         default:
           return view("warning", "Under review", "We received your request and our support team is checking the details.");
       }

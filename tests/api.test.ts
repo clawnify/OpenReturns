@@ -413,6 +413,11 @@ describe("OpenReturns API integration", () => {
     }, env);
     expect(issued.status).toBe(200);
     expect((await open("#1049-R1"))("confirm-badge").textContent).toBe("Label ready");
+    // The same for a kept item the shop asks back after all: the email box comes with the text about it.
+    await env.DB.prepare("update returns set status = 'in_transit', resolution = 'keep_item' where id = 'ret-03'").run();
+    const kept = await open("#1049-R1");
+    expect(kept("confirm-banner").textContent).toContain("Enter the email used at checkout");
+    expect(kept("verify-form").hidden()).toBe(false);
 
     // A person declines the held return: neither their note nor the earlier fraud notes go public.
     const declined = await app.request("/api/returns/ret-01/decline", {
