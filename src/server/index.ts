@@ -728,6 +728,7 @@ app.openapi(
               resolution: z.enum(RETURN_RESOLUTIONS),
               currency: z.string(),
               net_payout_cents: z.number(),
+              verified: z.boolean(),
               tracking_number: z.string(),
               label_url: z.string(),
               policy_reasons: z.array(z.string()),
@@ -755,9 +756,11 @@ app.openapi(
         resolution: row.resolution,
         currency: row.currency,
         net_payout_cents: row.net_payout_cents,
+        verified,
         tracking_number: verified ? row.tracking_number : "",
         label_url: verified ? row.label_url : "",
-        policy_reasons: safeJsonParse<string[]>(row.policy_reasons_json, []),
+        // The rest are the team's own notes (fraud flags, inspection results).
+        policy_reasons: row.status === "declined" ? safeJsonParse<string[]>(row.policy_reasons_json, []) : [],
       },
       200,
     );
@@ -1792,6 +1795,8 @@ app.openapi(
     },
   }),
   async (c) => {
+    // Refunded is money that went out: completed refunds, and kept items paid back
+    // in cash (a bonus marks the ones paid in store credit).
     const [totals, byReason, byResolution, topSkus, topCurrency, policy] = await Promise.all([
       get<{
         total_returns: number;
@@ -1810,7 +1815,7 @@ app.openapi(
            sum(case when fraud_flag = 1 then 1 else 0 end) as fraud_flagged,
            coalesce(sum(case when status not in ('declined','canceled') then items_subtotal_cents else 0 end), 0) as gross_value_cents,
            coalesce(sum(case when status not in ('declined','canceled') and resolution in ('exchange','store_credit') then items_subtotal_cents else 0 end), 0) as retained_value_cents,
-           coalesce(sum(case when status not in ('declined','canceled') and resolution = 'refund' then net_payout_cents else 0 end), 0) as refunded_value_cents,
+           coalesce(sum(case when status = 'resolved' and (resolution = 'refund' or (resolution = 'keep_item' and bonus_credit_cents = 0)) then net_payout_cents else 0 end), 0) as refunded_value_cents,
            coalesce(sum(label_cost_cents), 0) as label_spend_cents
          from returns`,
       ),

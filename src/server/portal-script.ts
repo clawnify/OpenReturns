@@ -12,6 +12,7 @@ export const PORTAL_SCRIPT = `
     let selectedItems = new Map();
     let chosenResolution = "exchange";
     let uploadedPhoto = null;
+    let statusRma = "";
 
     const $ = (id) => document.getElementById(id);
     const fmt = (cents, curr) => {
@@ -40,14 +41,21 @@ export const PORTAL_SCRIPT = `
       $("status-form").classList.toggle("hidden");
     });
 
-    async function loadRmaStatus(rma) {
+    async function loadRmaStatus(rma, email) {
       showError("");
-      const res = await fetch("/api/portal/status/" + encodeURIComponent(rma.trim()));
+      const res = await fetch("/api/portal/status/" + encodeURIComponent(rma.trim()) + (email ? "?email=" + encodeURIComponent(email) : ""));
       const data = await res.json();
       if (!res.ok) { showError(data.error || "RMA not found"); return; }
+      statusRma = data.rma_number;
       renderConfirmation(data);
       goStep(4);
+      if (email && !data.verified) showError("That email does not match this return.");
     }
+
+    $("verify-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if ($("verify-email").value.trim()) loadRmaStatus(statusRma, $("verify-email").value.trim());
+    });
 
     $("status-form").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -257,37 +265,52 @@ export const PORTAL_SCRIPT = `
         .replaceAll('"', "&quot;");
     }
 
+    // What a shopper reads for each status. The status API leaves the label and
+    // tracking out (verified: false) until it is asked with the order's email.
+    function statusView(ret) {
+      const keep = ret.resolution === "keep_item";
+      const askEmail = ret.verified === false && !keep && (ret.status === "approved" || ret.status === "in_transit");
+      const view = (tone, label, text) => ({ tone, label, text, askEmail });
+      switch (ret.status) {
+        case "declined":
+          return view("danger", "Declined", (ret.policy_reasons && ret.policy_reasons[0]) || "This request does not meet the return policy.");
+        case "canceled":
+          return view("warning", "Canceled", "This return was canceled.");
+        case "resolved":
+          return view("success", "Complete", keep ? "Your return is complete. The item is yours to keep." : "Your return is complete.");
+        case "received":
+        case "inspected":
+          return view("success", "Received", "We received your parcel and are finishing our checks.");
+        case "in_transit":
+          return view("success", "On its way", "Your parcel is on its way back to us.");
+        case "approved":
+          if (keep) return view("success", "Keep item approved", "No return shipment needed. You may keep the item while we finalize your credit or refund.");
+          if (askEmail) return view("success", "Approved", "Your return is approved. Enter your email below to see your label and tracking.");
+          return view("success", "Approved", ret.label_url || ret.tracking_number
+            ? "Your return is approved. Use the label or tracking details below to send your parcel back."
+            : "Your return is approved. Your label is not ready yet. Check this page again with your RMA number.");
+        default:
+          return view("warning", "Under review", "We received your request and our support team is checking the details.");
+      }
+    }
+
     function renderConfirmation(ret) {
       $("confirm-title").textContent = "RMA " + ret.rma_number;
       $("confirm-sub").textContent = "Order " + ret.order_number + " · " + ret.resolution.replace("_", " ");
       const badge = $("confirm-badge");
       const banner = $("confirm-banner");
-      badge.className = "badge";
-      banner.className = "alert";
-      if (ret.status === "declined") {
-        badge.classList.add("badge-danger");
-        badge.textContent = "Declined";
-        banner.classList.add("alert-danger");
-        banner.textContent = (ret.policy_reasons && ret.policy_reasons[0]) || "This request does not meet the return policy.";
-      } else if (ret.status === "approved" || ret.status === "resolved") {
-        badge.classList.add("badge-success");
-        badge.textContent = ret.resolution === "keep_item" ? "Keep item approved" : "Approved";
-        banner.classList.add("alert-success");
-        banner.textContent = ret.resolution === "keep_item"
-          ? "No return shipment needed. You may keep the item while we finalize your credit or refund."
-          : "Your return is approved. Use the label or tracking details below to send your parcel back.";
-      } else {
-        badge.classList.add("badge-warning");
-        badge.textContent = "Under review";
-        banner.classList.add("alert-warning");
-        banner.textContent = "We received your request and queued it for our support team to verify details before issuing your label.";
-      }
+      const view = statusView(ret);
+      badge.className = "badge badge-" + view.tone;
+      badge.textContent = view.label;
+      banner.className = "alert alert-" + view.tone;
+      banner.textContent = view.text;
+      $("verify-form").classList.toggle("hidden", !view.askEmail);
 
+      const tile = (k, v) => '<div class="meta-tile"><div class="k">' + k + '</div><div class="v tnum">' + escHtml(v) + '</div></div>';
       $("confirm-meta").innerHTML =
-        '<div class="meta-tile"><div class="k">RMA reference</div><div class="v tnum">' + escHtml(ret.rma_number) + '</div></div>' +
-        '<div class="meta-tile"><div class="k">Estimated payout / credit</div><div class="v tnum">' + escHtml(fmt(ret.net_payout_cents, ret.currency)) + '</div></div>' +
-        '<div class="meta-tile"><div class="k">Status</div><div class="v">' + escHtml(ret.status.replace("_", " ")) + '</div></div>' +
-        '<div class="meta-tile"><div class="k">Tracking</div><div class="v tnum">' + escHtml(ret.tracking_number || "Pending label") + '</div></div>';
+        tile("RMA reference", ret.rma_number) +
+        tile("Estimated payout / credit", fmt(ret.net_payout_cents, ret.currency)) +
+        (ret.tracking_number ? tile("Tracking", ret.tracking_number) : "");
 
       if (ret.label_url) {
         $("label-link").href = ret.label_url;

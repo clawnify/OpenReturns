@@ -185,6 +185,10 @@ describe("OpenReturns API integration", () => {
     expect(anonData.status).toBe("in_transit");
     expect(anonData.tracking_number).toBe("");
 
+    // The team's own notes on a held return stay out of the public answer.
+    const held = await (await app.request("/api/portal/status/%231053-R1", {}, env)).json();
+    expect(held).toMatchObject({ status: "inspected", verified: false, policy_reasons: [] });
+
     const verifiedStatus = await app.request(
       "/api/portal/status/%231042-R1?email=maya.lin@example.com",
       {},
@@ -326,8 +330,10 @@ describe("OpenReturns API integration", () => {
     const analyticsRes = await app.request("/api/analytics", { headers: HUMAN_HEADERS }, env);
     expect(analyticsRes.status).toBe(200);
     const analytics = (await analyticsRes.json()) as {
-      summary: { total_returns: number; retention_rate: number };
+      summary: { total_returns: number; retention_rate: number; refunded_value_cents: number };
     };
+    // Only the kept mug was paid back. The held and the unapproved refund were not.
+    expect(analytics.summary.refunded_value_cents).toBe(2800);
     expect(analytics.summary.total_returns).toBeGreaterThanOrEqual(6);
     expect(analytics.summary.retention_rate).toBeGreaterThan(0);
 
@@ -356,5 +362,59 @@ describe("OpenReturns API integration", () => {
     ]);
     const data = html.match(/id="portal-data">([\s\S]*?)<\/script>/)?.[1] ?? "";
     expect(JSON.parse(data).initialRma).toBe(rma);
+  });
+
+  it("tells a shopper where the return stands, and shows the label once the email matches", async () => {
+    const env = { DB: createTestD1(), CLAWNIFY_ORG_ID: "org_demo" };
+    const code = await (await app.request("/portal/app.js", {}, env)).text();
+    // The portal's own code on a stand-in page: each id is an element that keeps what is set on it.
+    const open = async (rma: string) => {
+      const els = new Map<string, Record<string, any>>();
+      const el = (id: string) => {
+        if (!els.has(id)) {
+          const classes = new Set<string>();
+          els.set(id, {
+            value: "", textContent: "", innerHTML: "", on: {} as Record<string, (e: unknown) => void>,
+            classList: { add: (c: string) => classes.add(c), remove: (...c: string[]) => c.forEach((x) => classes.delete(x)), toggle: (c: string, on: boolean) => void (on ? classes.add(c) : classes.delete(c)) },
+            hidden: () => classes.has("hidden"),
+            addEventListener(type: string, fn: (e: unknown) => void) { this.on[type] = fn; },
+          });
+        }
+        return els.get(id)!;
+      };
+      el("portal-data").textContent = JSON.stringify({ policy: { currency: "USD" }, initialRma: rma });
+      const fetchPage = async (path: string) => app.request(path, {}, env);
+      new Function("document", "fetch", code)({ getElementById: el, querySelector: () => el("pill"), querySelectorAll: () => [] }, fetchPage);
+      await new Promise((r) => setTimeout(r, 20));
+      return el;
+    };
+
+    for (const [rma, label, text, asksEmail] of [
+      ["#1045-R1", "Under review", "checking the details", false],
+      ["#1049-R1", "Approved", "Enter your email below", true],
+      ["#1042-R1", "On its way", "on its way back to us", true],
+      ["#1053-R1", "Received", "finishing our checks", false],
+      ["#1051-R1", "Complete", "Your return is complete.", false],
+      ["#1055-R1", "Complete", "yours to keep", false],
+    ] as const) {
+      const el = await open(rma);
+      expect(el("confirm-badge").textContent, rma).toBe(label);
+      expect(el("confirm-banner").textContent, rma).toContain(text);
+      expect(!el("verify-form").hidden(), rma).toBe(asksEmail);
+      expect(el("confirm-meta").innerHTML, rma).not.toContain("Tracking");
+    }
+
+    const el = await open("#1042-R1");
+    const show = async (email: string) => {
+      el("verify-email").value = email;
+      el("verify-form").on.submit({ preventDefault() {} });
+      await new Promise((r) => setTimeout(r, 20));
+    };
+    await show("someone@example.com");
+    expect(el("error-box").textContent).toBe("That email does not match this return.");
+    await show("maya.lin@example.com");
+    expect(el("confirm-meta").innerHTML).toContain("9400111899223847102931");
+    expect(el("verify-form").hidden()).toBe(true);
+    expect(el("error-box").textContent).toBe("");
   });
 });
